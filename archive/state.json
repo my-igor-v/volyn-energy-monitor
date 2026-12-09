@@ -6,9 +6,6 @@
     "source_path": "/media/2026/12/6b19a7616c479_GPV.png"
   },
   "tomorrow": {
-    "available": true,
-    "sha256": "c825274b2ed8746f6906ea1a32c4bf38ca12fc3b1aaa4c460dca4a6b80cc9c45",
-    "source_date": "2026-12-09T21:09:21+00:00",
-    "source_path": "/media/2026/12/6b19a7616c479_GPV.png"
+    "available": false
   }
 }
