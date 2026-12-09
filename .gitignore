@@ -14,5 +14,9 @@ venv/
 *.pem
 *.key
 
+# Локальні скрипти
+/monitor.py
+/test_worker.py
+
 # VS Code
 .vscode/
