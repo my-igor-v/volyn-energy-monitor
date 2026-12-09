@@ -3,6 +3,7 @@ import os
 import json
 import hashlib
 import requests
+import time
 
 from datetime import datetime
 from zoneinfo import ZoneInfo
@@ -59,18 +60,52 @@ def save_state(state):
     temporary.replace(STATE_FILE)
 
 
-def check_schedule(day, state):
-    response = requests.get(
-        URL,
-        params={
-            "day": day,
-            "type": "image"
-        },
-        headers=HEADERS,
-        timeout=30,
-        allow_redirects=False
-    )
+def fetch_image(day):
+    delays = (0, 3, 5)
 
+    for attempt, delay in enumerate(delays, start=1):
+        if delay:
+            time.sleep(delay)
+
+        try:
+            response = requests.get(
+                URL,
+                params={
+                    "day": day,
+                    "type": "image"
+                },
+                headers=HEADERS,
+                timeout=20,
+                allow_redirects=False
+            )
+
+            if response.status_code not in (200, 204):
+                raise RuntimeError(
+                    f"HTTP {response.status_code}: "
+                    f"{response.text[:300]}"
+                )
+
+            if response.status_code == 200:
+                if not response.content.startswith(
+                    b"\x89PNG\r\n\x1a\n"
+                ):
+                    raise ValueError("Некоректний PNG")
+
+            return response
+
+        except Exception as error:
+            print(
+                f"{day.upper()} | "
+                f"Спроба {attempt}/3 | {error}",
+                flush=True
+            )
+
+            if attempt == len(delays):
+                raise
+
+
+def check_schedule(day, state):
+    response = fetch_image(day)
     if response.status_code == 204:
         current = {"available": False}
 
