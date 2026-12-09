@@ -1,0 +1,51 @@
+
+name: Volyn Energy Monitor
+
+on:
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: volyn-energy-monitor
+  cancel-in-progress: false
+
+jobs:
+  monitor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Install dependencies
+        run: pip install requests
+
+      - name: Check electricity schedules
+        env:
+          MONITOR_API_KEY: ${{ secrets.MONITOR_API_KEY }}
+        run: python cloud_monitor.py
+
+      - name: Save monitoring history
+        if: always()
+        run: |
+          if [ -d archive ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+            git add archive/
+
+            if ! git diff --cached --quiet; then
+              git commit -m "Update monitoring archive"
+              git push
+            fi
+          fi
