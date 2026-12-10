@@ -20,3 +20,6 @@ venv/
 
 # VS Code
 .vscode/
+
+/test_ocr.py
+/test_validation.py

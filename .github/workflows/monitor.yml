@@ -27,8 +27,13 @@ jobs:
         with:
           python-version: '3.13'
 
+      - name: Install Tesseract
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y tesseract-ocr tesseract-ocr-eng
+
       - name: Install dependencies
-        run: pip install requests
+        run: pip install requests pillow pytesseract
 
       - name: Check electricity schedules
         env:
