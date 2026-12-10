@@ -15,3 +15,5 @@
 [2026-12-10 06:34:37] TODAY | ПОМИЛКА: HTTP 502: {"error":"No source data"}
 [2026-12-10 06:34:45] TOMORROW | ПОМИЛКА: HTTP 502: {"error":"No source data"}
 [2026-12-10 06:40:47] TODAY | ЗМІНА ЗОБРАЖЕННЯ | Дата джерела: 2026-12-10T06:06:59+00:00 | Файл джерела: /media/2026/12/6b1a2ce346e5d_GPV.png | SHA-256: a77a82d0d1e81d2ffec4873e84c6191919fea454ab40910e2da2b581d3c37364 | Збережено: archive/images/2026-12-10_06-40-47_today.png
+[2026-12-10 09:10:57] TODAY | ПОМИЛКА: HTTP 502: {"error":"No source data"}
+[2026-12-10 09:11:05] TOMORROW | ПОМИЛКА: HTTP 502: {"error":"No source data"}
