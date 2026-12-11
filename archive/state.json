@@ -7,7 +7,7 @@
     "recognition": {
       "sha256": "4ebc3bd1beb3bdb06fe46653a174f74a6acd0b1cfe0760a2e6169d51d9bd20f2",
       "day": "today",
-      "checked_date": "2026-12-11"
+      "checked_date": "2026-12-12"
     }
   },
   "tomorrow": {
@@ -18,7 +18,7 @@
     "recognition": {
       "sha256": "cf97137e7bdd2f67291ae2a9bc37af6059211bd96f32f9f69250f6a74b9d53f5",
       "day": "tomorrow",
-      "checked_date": "2026-12-11"
+      "checked_date": "2026-12-12"
     }
   }
 }
