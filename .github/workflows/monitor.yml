@@ -2,7 +2,15 @@
 name: Volyn Energy Monitor
 
 on:
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'Режим запуску'
+        type: choice
+        options:
+          - normal
+          - test-alert
+        default: normal
 
 permissions:
   contents: write
@@ -38,10 +46,14 @@ jobs:
       - name: Check electricity schedules
         env:
           MONITOR_API_KEY: ${{ secrets.MONITOR_API_KEY }}
-        run: python cloud_monitor.py
+          MONITOR_HEALTH_V2: ${{ vars.MONITOR_HEALTH_V2 }}
+          MONITOR_ALERT_BOT_TOKEN: ${{ secrets.MONITOR_ALERT_BOT_TOKEN }}
+          MONITOR_ALERT_CHAT_ID: ${{ secrets.MONITOR_ALERT_CHAT_ID }}
+          RUN_MODE: ${{ inputs.mode || 'normal' }}
+        run: python cloud_monitor.py --mode "$RUN_MODE"
 
       - name: Save monitoring history
-        if: always()
+        if: ${{ always() && inputs.mode != 'test-alert' }}
         run: |
           if [ -d archive ]; then
             git config user.name "github-actions[bot]"
