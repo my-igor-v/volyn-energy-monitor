@@ -235,3 +235,4 @@
 [2026-12-16 19:31:30] TODAY | ПОМИЛКА: HTTP 502: {"error":"Invalid PNG image"}
 [2026-12-16 19:51:13] TODAY | ПОМИЛКА: HTTP 502: {"error":"Invalid PNG image"}
 [2026-12-16 20:21:16] TOMORROW | ПОМИЛКА: HTTP 502: {"error":"No source data"}
+[2026-12-16 20:24:17] TOMORROW | ПОМИЛКА: HTTP 502: {"error":"Invalid PNG image"}
