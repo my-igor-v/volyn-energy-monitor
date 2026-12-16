@@ -1,11 +1,11 @@
 {
   "schema_version": 1,
-  "checked_at": "2026-12-16T22:02:48.935508+02:00",
+  "checked_at": "2026-12-16T22:09:41.407933+02:00",
   "days": {
     "2026-12-16": {
       "status": "verified",
-      "checked_at": "2026-12-16T22:02:48.202118+02:00",
-      "last_success_at": "2026-12-16T22:02:48.202118+02:00",
+      "checked_at": "2026-12-16T22:09:32.862189+02:00",
+      "last_success_at": "2026-12-16T22:09:32.862189+02:00",
       "previously_available": true,
       "schedule": {
         "date": "2026-12-16",
@@ -70,70 +70,12 @@
       }
     },
     "2026-12-17": {
-      "status": "verified",
-      "checked_at": "2026-12-16T22:02:48.934078+02:00",
+      "status": "error",
+      "checked_at": "2026-12-16T22:09:41.406487+02:00",
       "last_success_at": "2026-12-16T22:02:48.934078+02:00",
       "previously_available": true,
-      "schedule": {
-        "date": "2026-12-17",
-        "updated": "2026-12-16T20:19:00",
-        "received": "2026-12-16T20:26:48.613603+02:00",
-        "queue": "3.1",
-        "slots": [
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          1,
-          1,
-          1,
-          1,
-          1,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0
-        ],
-        "intervals": [
-          "14:00–16:30"
-        ],
-        "off_minutes": 150
-      }
+      "error": "HTTP 502: {\"error\":\"Invalid PNG image | HTTP: 200 | Type: image/png | Size: 2 bytes | Signature: 7b 7d | Path: /media/2026/12/6b22d641b7e73_GPV.png\"}",
+      "failure_since": "2026-12-16T22:09:41.406487+02:00"
     }
   }
 }
