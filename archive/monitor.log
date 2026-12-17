@@ -306,3 +306,4 @@
 [2026-12-17 11:21:16] TOMORROW | ПОМИЛКА: HTTP 502: {"error":"Source API HTTP 500"}
 [2026-12-17 11:41:16] TODAY | ПОМИЛКА: HTTP 502: {"error":"Invalid PNG image | HTTP: 200 | Type: image/png | Size: 2 bytes | Signature: 7b 7d | Path: /media/2026/12/6b239638ca600_GPV.png"}
 [2026-12-17 12:19:07] TODAY | ЗМІНА ЗОБРАЖЕННЯ | Дата джерела: 2026-12-17T12:12:03+00:00 | Файл джерела: /media/2026/12/6b23b69f78c2a_GPV.png | SHA-256: b240ba9636dd576851183a57285f1cb67cbb27436ca638977e972468471fe51c | Збережено: archive/images/2026-12-17_12-19-07_today.png
+[2026-12-17 13:55:05] TODAY | ЗМІНА ЗОБРАЖЕННЯ | Дата джерела: 2026-12-17T13:01:32+00:00 | Файл джерела: /media/2026/12/6b23cd3c3451a_GPV.png | SHA-256: 82f1b7abe16fc3c7b6896ea5ef390558f07480a301b50c9d8c9520a3e5bf2e9e | Збережено: archive/images/2026-12-17_13-55-05_today.png
