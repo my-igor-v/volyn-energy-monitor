@@ -298,3 +298,5 @@
 [2026-12-17 10:50:59] TODAY | ПОМИЛКА: HTTP 502: {"error":"Invalid PNG image | HTTP: 200 | Type: image/png | Size: 2 bytes | Signature: 7b 7d | Path: /media/2026/12/6b239638ca600_GPV.png"}
 [2026-12-17 10:54:57] TODAY | ПОМИЛКА: HTTP 502: {"error":"Invalid PNG image | HTTP: 200 | Type: image/png | Size: 2 bytes | Signature: 7b 7d | Path: /media/2026/12/6b239638ca600_GPV.png"}
 [2026-12-17 11:04:43] TODAY | ПОМИЛКА: HTTP 502: {"error":"Invalid PNG image | HTTP: 200 | Type: image/png | Size: 2 bytes | Signature: 7b 7d | Path: /media/2026/12/6b239638ca600_GPV.png"}
+[2026-12-17 11:15:11] TODAY | ПОМИЛКА: HTTP 502: {"error":"Source API HTTP 500"}
+[2026-12-17 11:15:21] TOMORROW | ПОМИЛКА: HTTP 502: {"error":"Source API HTTP 500"}
