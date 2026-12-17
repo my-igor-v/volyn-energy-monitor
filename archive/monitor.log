@@ -304,3 +304,4 @@
 [2026-12-17 11:17:28] TOMORROW | ПОМИЛКА: HTTP 502: {"error":"Source API HTTP 500"}
 [2026-12-17 11:21:06] TODAY | ПОМИЛКА: HTTP 502: {"error":"Source API HTTP 500"}
 [2026-12-17 11:21:16] TOMORROW | ПОМИЛКА: HTTP 502: {"error":"Source API HTTP 500"}
+[2026-12-17 11:41:16] TODAY | ПОМИЛКА: HTTP 502: {"error":"Invalid PNG image | HTTP: 200 | Type: image/png | Size: 2 bytes | Signature: 7b 7d | Path: /media/2026/12/6b239638ca600_GPV.png"}
