@@ -1,16 +1,24 @@
 {
   "schema_version": 1,
-  "checked_at": "2026-12-17T22:06:42.515654+02:00",
+  "checked_at": "2026-12-17T22:08:53.063937+02:00",
   "days": {
     "2026-12-17": {
-      "status": "verified",
-      "checked_at": "2026-12-17T22:06:41.715064+02:00",
+      "status": "error",
+      "checked_at": "2026-12-17T22:08:50.973151+02:00",
       "last_success_at": "2026-12-17T22:06:41.715064+02:00",
       "previously_available": true,
+      "error": "HTTP 502: {\"error\":\"Invalid PNG image | HTTP: 200 | Type: image/png | Size: 2 bytes | Signature: 7b 7d | Path: /media/2026/12/6b242974c3f37_GPV.png\"}",
+      "failure_since": "2026-12-17T22:08:50.973151+02:00"
+    },
+    "2026-12-18": {
+      "status": "verified",
+      "checked_at": "2026-12-17T22:08:52.603459+02:00",
+      "previously_available": true,
+      "last_success_at": "2026-12-17T22:08:52.603459+02:00",
       "schedule": {
-        "date": "2026-12-17",
-        "updated": "2026-12-17T20:26:00",
-        "received": "2026-12-17T20:28:36.175170+02:00",
+        "date": "2026-12-18",
+        "updated": "2026-12-17T22:07:00",
+        "received": "2026-12-17T22:08:52.603459+02:00",
         "queue": "3.1",
         "slots": [
           0,
@@ -65,12 +73,6 @@
         "intervals": [],
         "off_minutes": 0
       }
-    },
-    "2026-12-18": {
-      "status": "absent",
-      "checked_at": "2026-12-17T22:06:42.514312+02:00",
-      "previously_available": false,
-      "last_success_at": "2026-12-17T22:06:42.514312+02:00"
     }
   }
 }
