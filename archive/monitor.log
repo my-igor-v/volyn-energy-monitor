@@ -282,3 +282,5 @@
 [2026-12-17 00:13:13] TOMORROW | Графік відсутній
 [2026-12-17 02:08:46] TODAY | ПОМИЛКА: HTTP 502: {"error":"No source data"}
 [2026-12-17 02:08:55] TOMORROW | ПОМИЛКА: HTTP 502: {"error":"No source data"}
+[2026-12-17 02:12:45] TODAY | ПОМИЛКА: HTTP 502: {"error":"No source data"}
+[2026-12-17 02:12:53] TOMORROW | ПОМИЛКА: HTTP 502: {"error":"No source data"}
