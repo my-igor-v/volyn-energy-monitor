@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "checked_at": "2026-12-17T11:15:21.810404+02:00",
+  "checked_at": "2026-12-17T11:17:28.613954+02:00",
   "days": {
     "2026-12-17": {
       "status": "error",
-      "checked_at": "2026-12-17T11:15:11.728603+02:00",
+      "checked_at": "2026-12-17T11:17:18.300494+02:00",
       "last_success_at": "2026-12-17T11:10:59.370058+02:00",
       "previously_available": true,
       "error": "HTTP 502: {\"error\":\"Source API HTTP 500\"}",
@@ -12,7 +12,7 @@
     },
     "2026-12-18": {
       "status": "error",
-      "checked_at": "2026-12-17T11:15:21.809238+02:00",
+      "checked_at": "2026-12-17T11:17:28.612823+02:00",
       "previously_available": false,
       "last_success_at": "2026-12-17T11:10:59.495192+02:00",
       "error": "HTTP 502: {\"error\":\"Source API HTTP 500\"}",
