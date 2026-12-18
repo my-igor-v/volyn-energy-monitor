@@ -1,12 +1,12 @@
 {
   "schema_version": 1,
-  "checked_at": "2026-12-18T19:48:52.006554+02:00",
+  "checked_at": "2026-12-18T19:50:56.632502+02:00",
   "days": {
     "2026-12-18": {
       "status": "verified",
-      "checked_at": "2026-12-18T19:48:43.669069+02:00",
+      "checked_at": "2026-12-18T19:50:56.533601+02:00",
       "previously_available": true,
-      "last_success_at": "2026-12-18T19:48:43.669069+02:00",
+      "last_success_at": "2026-12-18T19:50:56.533601+02:00",
       "schedule": {
         "date": "2026-12-18",
         "updated": "2026-12-18T18:46:00",
@@ -67,12 +67,10 @@
       }
     },
     "2026-12-19": {
-      "status": "error",
-      "checked_at": "2026-12-18T19:48:52.005149+02:00",
+      "status": "absent",
+      "checked_at": "2026-12-18T19:50:56.631743+02:00",
       "previously_available": false,
-      "last_success_at": "2026-12-18T19:46:42.198269+02:00",
-      "error": "HTTP 502: {\"error\":\"No source data\"}",
-      "failure_since": "2026-12-18T19:48:52.005149+02:00"
+      "last_success_at": "2026-12-18T19:50:56.631743+02:00"
     }
   }
 }
