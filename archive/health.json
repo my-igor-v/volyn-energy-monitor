@@ -1,20 +1,20 @@
 {
   "schema_version": 1,
-  "checked_at": "2026-12-18T15:04:48.377686+02:00",
+  "checked_at": "2026-12-18T15:07:04.770061+02:00",
   "days": {
     "2026-12-18": {
       "status": "error",
-      "checked_at": "2026-12-18T15:04:45.213057+02:00",
+      "checked_at": "2026-12-18T15:07:04.695800+02:00",
       "previously_available": true,
       "last_success_at": "2026-12-18T15:02:40.665268+02:00",
-      "error": "HTTP 502: {\"error\":\"No source data\"}",
+      "error": "HTTP 502: {\"error\":\"Invalid PNG image | HTTP: 200 | Type: image/png | Size: 2 bytes | Signature: 7b 7d | Path: /media/2026/12/6b2529829c371_GPV.png\"}",
       "failure_since": "2026-12-18T15:04:45.213057+02:00"
     },
     "2026-12-19": {
       "status": "absent",
-      "checked_at": "2026-12-18T15:04:48.376683+02:00",
+      "checked_at": "2026-12-18T15:07:04.768646+02:00",
       "previously_available": false,
-      "last_success_at": "2026-12-18T15:04:48.376683+02:00"
+      "last_success_at": "2026-12-18T15:07:04.768646+02:00"
     }
   }
 }
