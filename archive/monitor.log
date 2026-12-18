@@ -424,3 +424,4 @@
 [2026-12-18 20:42:59] TOMORROW | ПОМИЛКА: HTTP 502: {"error":"No source data"}
 [2026-12-18 21:35:25] TOMORROW | ЗМІНА ЗОБРАЖЕННЯ | Дата джерела: 2026-12-18T21:09:03+00:00 | Файл джерела: /media/2026/12/6b258a6f69094_GPV.png | SHA-256: b79beadd4e5631a126bb84ebab6e0eb3c5ebcd8b38d2b28c78c0bbaa3fa92f6e | Збережено: archive/images/2026-12-18_21-35-25_tomorrow.png
 [2026-12-18 21:36:50] TOMORROW | ПОМИЛКА: HTTP 502: {"error":"Invalid PNG image | HTTP: 200 | Type: image/png | Size: 2 bytes | Signature: 7b 7d | Path: /media/2026/12/6b258a6f69094_GPV.png"}
+[2026-12-18 21:41:12] TOMORROW | ПОМИЛКА: HTTP 502: {"error":"Invalid PNG image | HTTP: 200 | Type: image/png | Size: 2 bytes | Signature: 7b 7d | Path: /media/2026/12/6b258a6f69094_GPV.png"}
