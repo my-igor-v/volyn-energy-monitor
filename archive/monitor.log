@@ -351,3 +351,4 @@
 [2026-12-18 03:22:39] TODAY | ПОМИЛКА: HTTP 502: {"error":"No source data"}
 [2026-12-18 03:22:47] TOMORROW | ПОМИЛКА: HTTP 502: {"error":"No source data"}
 [2026-12-18 03:44:44] TOMORROW | ПОМИЛКА: HTTP 502: {"error":"No source data"}
+[2026-12-18 05:01:50] TODAY | ПОМИЛКА: HTTP 502: {"error":"No source data"}
