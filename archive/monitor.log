@@ -412,3 +412,4 @@
 [2026-12-18 16:28:55] TODAY | ПОМИЛКА: HTTP 502: {"error":"No source data"}
 [2026-12-18 16:29:03] TOMORROW | ПОМИЛКА: HTTP 502: {"error":"No source data"}
 [2026-12-18 16:32:13] TOMORROW | ПОМИЛКА: HTTP 502: {"error":"No source data"}
+[2026-12-18 17:11:06] TODAY | ЗМІНА ЗОБРАЖЕННЯ | Дата джерела: 2026-12-18T17:05:41+00:00 | Файл джерела: /media/2026/12/6b254cf126a06_GPV.png | SHA-256: 6181b7a4b6c16a390c390ace9e5d96cf5f47891ec46cf5047950f609fb1ee675 | Збережено: archive/images/2026-12-18_17-11-06_today.png
