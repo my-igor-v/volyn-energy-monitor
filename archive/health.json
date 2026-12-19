@@ -1,12 +1,12 @@
 {
   "schema_version": 1,
-  "checked_at": "2026-12-19T22:58:40.120694+02:00",
+  "checked_at": "2026-12-19T23:02:45.702035+02:00",
   "days": {
     "2026-12-19": {
       "status": "verified",
-      "checked_at": "2026-12-19T22:58:39.453027+02:00",
+      "checked_at": "2026-12-19T23:02:45.620134+02:00",
       "previously_available": true,
-      "last_success_at": "2026-12-19T22:58:39.453027+02:00",
+      "last_success_at": "2026-12-19T23:02:45.620134+02:00",
       "schedule": {
         "date": "2026-12-19",
         "updated": "2026-12-19T16:03:00",
@@ -68,9 +68,9 @@
     },
     "2026-12-20": {
       "status": "verified",
-      "checked_at": "2026-12-19T22:58:40.119344+02:00",
+      "checked_at": "2026-12-19T23:02:45.700588+02:00",
       "previously_available": true,
-      "last_success_at": "2026-12-19T22:58:40.119344+02:00",
+      "last_success_at": "2026-12-19T23:02:45.700588+02:00",
       "schedule": {
         "date": "2026-12-20",
         "updated": "2026-12-19T20:56:00",
