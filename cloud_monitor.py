@@ -31,6 +31,7 @@ HEALTH_FILE = ARCHIVE / "health.json"
 # Ввімкнути лише ПІСЛЯ переходу основного бота на health.json.
 HEALTH_V2 = os.environ.get("MONITOR_HEALTH_V2", "").lower() == "true"
 FIRST_ALERT_SECONDS = 10 * 60
+MIDNIGHT_DATE_GRACE_MINUTES = 30
 REPEAT_ALERT_SECONDS = 60 * 60
 SCHEMA_VERSION = 1
 HEARTBEAT_SECONDS = 4 * 60
@@ -366,12 +367,42 @@ def record_result(previous, status, checked_at, data=None, error=None):
     return result
 
 
+def is_midnight_date_delay(date, status, now):
+    """Відкласти лише перше сповіщення про затримку зміни дати."""
+    local_now = now.astimezone(KYIV)
+    if local_now.hour != 0 or local_now.minute >= MIDNIGHT_DATE_GRACE_MINUTES:
+        return False
+    if status.get("last_alert_at"):
+        return False
+
+    today = local_now.date()
+    # Не пригнічувати інциденти, які почалися до опівночі.
+    since = elapsed_seconds(status.get("failure_since"), now)
+    seconds_since_midnight = (
+        local_now.minute * 60 + local_now.second
+        + local_now.microsecond / 1_000_000
+    )
+    if since is None or since > seconds_since_midnight:
+        return False
+
+    for expected in (today, today + timedelta(days=1)):
+        if date == expected.isoformat():
+            yesterday = expected - timedelta(days=1)
+            return status.get("error") == (
+                f"Графік відхилено: Неправильна дата: {yesterday.isoformat()}, "
+                f"очікується {expected.isoformat()}"
+            )
+    return False
+
+
 def collect_alerts(days, now):
     alerts = []
     for date, status in sorted(days.items()):
         if status.get("status") == "error":
             duration = elapsed_seconds(status.get("failure_since"), now)
             if duration is None or duration < FIRST_ALERT_SECONDS:
+                continue
+            if is_midnight_date_delay(date, status, now):
                 continue
             last_alert = status.get("last_alert_at")
             since_alert = elapsed_seconds(last_alert, now)
