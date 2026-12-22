@@ -10,7 +10,7 @@ from zoneinfo import ZoneInfo
 from pathlib import Path
 from io import BytesIO
 
-from recognize_schedule import validate_schedule
+from recognize_schedule import DEFAULT_QUEUE, SUPPORTED_QUEUES, ScheduleImage, validate_schedule
 
 
 URL = "https://volyn-energy-monitor.mykh-ihor.workers.dev"
@@ -35,6 +35,10 @@ MIDNIGHT_DATE_GRACE_MINUTES = 30
 REPEAT_ALERT_SECONDS = 60 * 60
 SCHEMA_VERSION = 1
 HEARTBEAT_SECONDS = 4 * 60
+
+# 3.1 залишається сумісною з наявним ботом.
+# Інші групи мають окремі JSON-файли в archive/groups/<група>/.
+ACTIVE_QUEUES = (DEFAULT_QUEUE, "5.1")
 
 IMAGES.mkdir(parents=True, exist_ok=True)
 
@@ -121,30 +125,73 @@ def fetch_image(day):
                 raise
 
 
+class SharedSource:
+    """Завантажити та прочитати одне зображення для всіх груп."""
+
+    def __init__(self, day):
+        self.day = day
+        self.response = None
+        self.received = None
+        self.error = None
+        self._image = None
+
+    def get(self):
+        if self.error is not None:
+            raise self.error
+        if self.response is None:
+            try:
+                self.response = fetch_image(self.day)
+                self.received = datetime.now(KYIV)
+            except Exception as error:
+                self.error = error
+                raise
+        return self.response, self.received
+
+    def image(self):
+        if self._image is None:
+            response, _ = self.get()
+            self._image = ScheduleImage(response.content)
+        return self._image
+
+
+def group_paths(queue):
+    if queue not in SUPPORTED_QUEUES:
+        raise ValueError(f"Невідома група: {queue}")
+    if queue == DEFAULT_QUEUE:
+        return STATE_FILE, SCHEDULES_FILE, HEALTH_FILE, SCHEDULES_LOG
+    root = ARCHIVE / "groups" / queue
+    return (
+        root / "state.json", root / "schedules.json",
+        root / "health.json", root / "schedules.log"
+    )
+
+
 def process_schedule(
-    content, day, received, history
+    content, day, received, history, queue=DEFAULT_QUEUE, source=None
 ):
     result = validate_schedule(
-        BytesIO(content),
+        source.image() if source is not None else BytesIO(content),
         received,
         day,
-        history
+        history,
+        queue=queue
     )
+    schedule_log = group_paths(queue)[3]
 
     status = result["status"]
 
     if status == "rejected":
         log(
-            f"{day.upper()} | ВІДХИЛЕНО | "
+            f"{day.upper()} | {queue} | ВІДХИЛЕНО | "
             f"{result['reason']}",
-            SCHEDULES_LOG
+            schedule_log
         )
 
         raise RuntimeError(f"Графік відхилено: {result['reason']}")
 
     if status == "unchanged":
         print(
-            f"{day.upper()} | 3.1 | "
+            f"{day.upper()} | {queue} | "
             f"{result['reason']}",
             flush=True
         )
@@ -158,7 +205,7 @@ def process_schedule(
     if not isinstance(data, dict) or data.get("date") != expected:
         raise ValueError("Розпізнана дата не відповідає запитаній добі")
 
-    validate_record(data, expected)
+    validate_record(data, expected, queue)
 
     intervals = (
         ", ".join(data["intervals"])
@@ -171,25 +218,25 @@ def process_schedule(
         event = "ОНОВЛЕННЯ БЕЗ ЗМІНИ ІНТЕРВАЛІВ"
 
     log(
-        f"{day.upper()} | 3.1 | {event} | "
+        f"{day.upper()} | {queue} | {event} | "
         f"Дата: {data['date']} | "
         f"Оновлено: {data['updated']} | "
         f"{intervals} | "
         f"Загалом: {data['off_minutes']} хв",
-        SCHEDULES_LOG
+        schedule_log
     )
 
     history[data["date"]] = data
 
 
-def validate_record(data, date):
+def validate_record(data, date, queue=DEFAULT_QUEUE):
     if (
         not isinstance(data, dict)
         or data.get("date") != date
         or not isinstance(data.get("updated"), str)
         or not data["updated"]
         or not isinstance(data.get("intervals"), list)
-        or data.get("queue") != "3.1"
+        or data.get("queue") != queue
         or not isinstance(data.get("slots"), list)
         or len(data["slots"]) != 48
         or any(type(slot) is not int or slot not in (0, 1) for slot in data["slots"])
@@ -205,14 +252,13 @@ def validate_record(data, date):
     return data
 
 
-def verified_schedule(history, date):
-    return validate_record(history.get(date), date)
+def verified_schedule(history, date, queue=DEFAULT_QUEUE):
+    return validate_record(history.get(date), date, queue)
 
 
-def check_schedule(day, state, history, run_date):
-    response = fetch_image(day)
-
-    received = datetime.now(KYIV)
+def check_schedule(day, state, history, run_date, queue=DEFAULT_QUEUE, source=None):
+    source = source if source is not None else SharedSource(day)
+    response, received = source.get()
     if received.date() != run_date:
         raise RuntimeError("Під час перевірки змінилась доба")
 
@@ -222,10 +268,10 @@ def check_schedule(day, state, history, run_date):
         current = {"available": False}
 
         if state.get(day) != current:
-            log(f"{day.upper()} | Графік відсутній")
+            log(f"{day.upper()} | {queue} | Графік відсутній")
             state[day] = current
         else:
-            print(f"{day.upper()} | Без змін")
+            print(f"{day.upper()} | {queue} | Без змін")
 
         return "absent", received, None
 
@@ -254,7 +300,8 @@ def check_schedule(day, state, history, run_date):
         if key != "recognition"
     }
 
-    if raw_previous != current:
+    # PNG зберігаємо тільки для основної групи; дані зображення спільні.
+    if queue == DEFAULT_QUEUE and raw_previous != current:
 
         if previous.get("sha256") != checksum:
             filename = IMAGES / (
@@ -288,14 +335,17 @@ def check_schedule(day, state, history, run_date):
         "version": 2
     }
 
+    if queue != DEFAULT_QUEUE:
+        recognition["queue"] = queue
+
     state[day] = current
 
     if previous.get("recognition") == recognition:
-        data = verified_schedule(history, date)
+        data = verified_schedule(history, date, queue)
         state[day]["recognition"] = recognition
 
         print(
-            f"{day.upper()} | Без змін",
+            f"{day.upper()} | {queue} | Без змін",
             flush=True
         )
 
@@ -305,10 +355,12 @@ def check_schedule(day, state, history, run_date):
         content,
         day,
         received,
-        history
+        history,
+        queue=queue,
+        source=source
     )
 
-    data = verified_schedule(history, date)
+    data = verified_schedule(history, date, queue)
     state[day]["recognition"] = recognition
     return "verified", received, data
 
@@ -414,8 +466,8 @@ def collect_alerts(days, now):
     return alerts
 
 
-def alert_message(days, alerts):
-    lines = ["⚙️ Службове сповіщення | Світло Волинь 3.1"]
+def alert_message(days, alerts, queue=DEFAULT_QUEUE):
+    lines = [f"⚙️ Службове сповіщення | Світло Волинь {queue}"]
     for date, kind, duration in alerts:
         formatted = datetime.fromisoformat(date).strftime("%d.%m.%Y")
         state = days[date]
@@ -462,11 +514,11 @@ def send_alert(message, token, chat_id):
         raise RuntimeError("Не вдалося надіслати службове сповіщення через Telegram") from None
 
 
-def deliver_alerts(days, now, config):
+def deliver_alerts(days, now, config, queue=DEFAULT_QUEUE):
     alerts = collect_alerts(days, now)
     if not alerts:
         return
-    send_alert(alert_message(days, alerts), *config)
+    send_alert(alert_message(days, alerts, queue), *config)
     for date, kind, _ in alerts:
         if kind == "failure":
             days[date]["last_alert_at"] = timestamp(now)
@@ -494,73 +546,92 @@ def should_write_health(previous, snapshot, now):
     return False
 
 
-def main():
-    if not API_KEY:
-        raise RuntimeError("Не задано MONITOR_API_KEY")
-
-    state = load_json(STATE_FILE)
-    history = load_json(SCHEDULES_FILE)
-    health = load_json(HEALTH_FILE)
+def run_group(queue, started, sources):
+    state_file, schedules_file, health_file, _ = group_paths(queue)
+    health_file.parent.mkdir(parents=True, exist_ok=True)
+    state = load_json(state_file)
+    history = load_json(schedules_file)
+    health = load_json(health_file)
     if health and health.get("schema_version") != SCHEMA_VERSION:
         raise ValueError("Невідома версія health.json")
     previous_days = health.get("days", {})
     if not isinstance(previous_days, dict):
         raise ValueError("Некоректний стан монітора")
 
-    started = datetime.now(KYIV)
     days = {}
     errors = 0
     internal_errors = 0
-
-    print("Початок перевірки:", started.isoformat())
+    print(f"Група {queue}", flush=True)
 
     for day, offset in (("today", 0), ("tomorrow", 1)):
         date = (started.date() + timedelta(days=offset)).isoformat()
         previous = previous_days.get(date, {})
         try:
             status, received, data = check_schedule(
-                day, state, history, started.date()
+                day, state, history, started.date(),
+                queue=queue, source=sources[day]
             )
             days[date] = record_result(previous, status, received, data)
         except Exception as error:
             message = clean_error(error)
-            log(f"{day.upper()} | ПОМИЛКА: {message}")
+            log(f"{day.upper()} | {queue} | ПОМИЛКА: {message}")
             days[date] = record_result(
                 previous, "error", datetime.now(KYIV), error=message
             )
             errors += 1
             if not isinstance(error, (requests.RequestException, RuntimeError, ValueError)):
                 internal_errors += 1
-        # Навіть якщо графік зник, раніше отриманий офіційний графік
-        # не можна автоматично замінити даними іншого джерела.
         days[date]["previously_available"] = date in history
 
-    save_json(SCHEDULES_FILE, history)
-    save_json(STATE_FILE, state)
+    save_json(schedules_file, history)
+    save_json(state_file, state)
     snapshot = {
         "schema_version": SCHEMA_VERSION,
         "checked_at": timestamp(datetime.now(KYIV)),
         "days": days
     }
-    # Спершу зберегти результат навіть якщо відправлення сповіщення не вдасться.
-    write_health = should_write_health(health, snapshot, datetime.now(KYIV))
-    if write_health:
-        save_json(HEALTH_FILE, snapshot)
+    if should_write_health(health, snapshot, datetime.now(KYIV)):
+        save_json(health_file, snapshot)
 
-    if HEALTH_V2:
+    # Дані 5.1 поки перевіряємо без додаткових службових повідомлень,
+    # до підключення каналів цієї групи.
+    if HEALTH_V2 and queue == DEFAULT_QUEUE:
         config = alert_config()
         if collect_alerts(days, datetime.now(KYIV)):
-            deliver_alerts(days, datetime.now(KYIV), config)
-            save_json(HEALTH_FILE, snapshot)
-    else:
+            deliver_alerts(days, datetime.now(KYIV), config, queue)
+            save_json(health_file, snapshot)
+
+    return errors, internal_errors
+
+
+def main():
+    if not API_KEY:
+        raise RuntimeError("Не задано MONITOR_API_KEY")
+    if not ACTIVE_QUEUES or ACTIVE_QUEUES[0] != DEFAULT_QUEUE:
+        raise ValueError("Основна група повинна бути першою у списку")
+    if len(set(ACTIVE_QUEUES)) != len(ACTIVE_QUEUES):
+        raise ValueError("Дублікати груп у конфігурації")
+    for queue in ACTIVE_QUEUES:
+        group_paths(queue)
+
+    started = datetime.now(KYIV)
+    print("Початок перевірки:", started.isoformat())
+    sources = {day: SharedSource(day) for day in ("today", "tomorrow")}
+    errors = 0
+    internal_errors = 0
+    for queue in ACTIVE_QUEUES:
+        try:
+            group_errors, group_internal = run_group(queue, started, sources)
+            errors += group_errors
+            internal_errors += group_internal
+        except Exception as error:
+            # Несправність окремої групи не блокує інші групи.
+            print(f"Група {queue} | ПОМИЛКА: {clean_error(error)}", flush=True)
+            internal_errors += 1
+
+    if not HEALTH_V2:
         print("Перехідний режим: статус запуску зберігає попередню поведінку")
-
     print("Перевірку завершено")
-
-    # До переходу основного бота зі старої перевірки GitHub Actions
-    # не змінюємо значення успішного запуску.
-    # Після переходу помилки джерел відображаються в health.json і Telegram;
-    # справжні помилки програми/надсилання/збереження й надалі завершують run помилкою.
     if internal_errors or (errors and not HEALTH_V2):
         raise SystemExit(1)
 

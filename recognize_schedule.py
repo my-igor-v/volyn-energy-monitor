@@ -5,6 +5,7 @@ import pytesseract
 
 from PIL import Image, ImageOps
 from pathlib import Path
+from io import BytesIO
 from statistics import median
 from datetime import datetime, timedelta
 
@@ -29,6 +30,31 @@ STEP_X = 40.4
 ROW_MORNING = 438
 ROW_EVENING = 992
 
+# Центри рядків усіх підчерг для вихідного шаблону 1088 × 1399.
+# Для чинної 3.1 залишаємо її перевірені координати без змін.
+DEFAULT_QUEUE = "3.1"
+ROW_FIRST_MORNING = 279
+ROW_FIRST_EVENING = 833
+ROW_STEP = 37.3
+SUPPORTED_QUEUES = tuple(
+    f"{group}.{subgroup}"
+    for group in range(1, 7)
+    for subgroup in (1, 2)
+)
+
+
+def queue_rows(queue):
+    if queue not in SUPPORTED_QUEUES:
+        raise ValueError(f"Невідома група: {queue}")
+    if queue == DEFAULT_QUEUE:
+        return ROW_MORNING, ROW_EVENING
+    group, subgroup = map(int, queue.split("."))
+    index = (group - 1) * 2 + subgroup - 1
+    return (
+        ROW_FIRST_MORNING + index * ROW_STEP,
+        ROW_FIRST_EVENING + index * ROW_STEP,
+    )
+
 
 def color_distance(a, b):
     return sum(
@@ -52,16 +78,27 @@ def get_color(image, x, y):
     )
 
 
-def recognize_schedule(path):
+def recognize_schedule(path, queue=DEFAULT_QUEUE):
     with Image.open(path) as source:
         image = source.convert("RGB")
+    return recognize_queue(image, queue)
 
+
+def recognize_schedules(path, queues=SUPPORTED_QUEUES):
+    """Зчитати кілька груп з одного відкриття зображення."""
+    with Image.open(path) as source:
+        image = source.convert("RGB")
+    return {queue: recognize_queue(image, queue) for queue in queues}
+
+
+def recognize_queue(image, queue):
+    rows = queue_rows(queue)
     scale_x = image.width / BASE_WIDTH
     scale_y = image.height / BASE_HEIGHT
 
     slots = []
 
-    for row in (ROW_MORNING, ROW_EVENING):
+    for row in rows:
         for column in range(24):
             x = round(
                 (FIRST_X + column * STEP_X) * scale_x
@@ -174,6 +211,40 @@ def recognize_header(path):
     return schedule_date, updated
 
 
+class ScheduleImage:
+    """Спільний PNG: розпізнаємо заголовок і декодуємо таблицю один раз."""
+
+    def __init__(self, content):
+        self.content = content
+        self._header = None
+        self._header_error = None
+        self._image = None
+        self._image_error = None
+
+    def header(self):
+        if self._header_error is not None:
+            raise self._header_error
+        if self._header is None:
+            try:
+                self._header = recognize_header(BytesIO(self.content))
+            except Exception as error:
+                self._header_error = error
+                raise
+        return self._header
+
+    def slots(self, queue):
+        if self._image_error is not None:
+            raise self._image_error
+        if self._image is None:
+            try:
+                with Image.open(BytesIO(self.content)) as source:
+                    self._image = source.convert("RGB")
+            except Exception as error:
+                self._image_error = error
+                raise
+        return recognize_queue(self._image, queue)
+
+
 def format_time(slot):
     minutes = slot * 30
 
@@ -202,11 +273,14 @@ def get_intervals(slots):
     return intervals
 
 
-def validate_schedule(path, received, day, history):
+def validate_schedule(path, received, day, history, queue=DEFAULT_QUEUE):
+    queue_rows(queue)
     if day not in ("today", "tomorrow"):
         raise ValueError("Невідомий тип графіка")
 
-    schedule_date, updated = recognize_header(path)
+    schedule_date, updated = (
+        path.header() if isinstance(path, ScheduleImage) else recognize_header(path)
+    )
 
     expected_date = received.date()
 
@@ -228,7 +302,10 @@ def validate_schedule(path, received, day, history):
             "reason": "Час оновлення в майбутньому"
         }
 
-    slots = recognize_schedule(path)
+    slots = (
+        path.slots(queue) if isinstance(path, ScheduleImage)
+        else recognize_schedule(path, queue)
+    )
 
     if len(slots) != 48:
         raise ValueError(
@@ -239,6 +316,8 @@ def validate_schedule(path, received, day, history):
     previous = history.get(key)
 
     if previous:
+        if previous.get("queue") != queue:
+            raise ValueError("Історія графіків належить іншій групі")
         previous_updated = datetime.fromisoformat(
             previous["updated"]
         )
@@ -273,7 +352,7 @@ def validate_schedule(path, received, day, history):
         "date": key,
         "updated": updated.isoformat(),
         "received": received.isoformat(),
-        "queue": "3.1",
+        "queue": queue,
         "slots": slots,
         "intervals": get_intervals(slots),
         "off_minutes": sum(slots) * 30
@@ -284,3 +363,25 @@ def validate_schedule(path, received, day, history):
         "changed": changed,
         "data": data
     }
+
+
+def main():
+    """Локальна діагностика збереженого графіка без API та публікацій."""
+    import argparse
+
+    parser = argparse.ArgumentParser(description="Перевірка розпізнавання графіків")
+    parser.add_argument("image", type=Path)
+    parser.add_argument("--groups", nargs="+", choices=SUPPORTED_QUEUES,
+                        default=["3.1", "5.1"])
+    args = parser.parse_args()
+
+    schedule_date, updated = recognize_header(args.image)
+    print(f"Дата графіка: {schedule_date:%d.%m.%Y}")
+    print(f"Оновлено: {updated:%d.%m.%Y %H:%M}")
+    for queue, slots in recognize_schedules(args.image, args.groups).items():
+        intervals = ", ".join(get_intervals(slots)) or "Без відключень"
+        print(f"Група {queue}: {intervals} | Без світла: {sum(slots) * 30} хв")
+
+
+if __name__ == "__main__":
+    main()
