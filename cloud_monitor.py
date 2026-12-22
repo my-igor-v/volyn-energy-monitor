@@ -33,6 +33,9 @@ HEALTH_V2 = os.environ.get("MONITOR_HEALTH_V2", "").lower() == "true"
 FIRST_ALERT_SECONDS = 10 * 60
 MIDNIGHT_DATE_GRACE_MINUTES = 30
 REPEAT_ALERT_SECONDS = 60 * 60
+# Групи перевіряються послідовно; вирівнюємо лише близькі моменти
+# спільного сповіщення, не надсилаючи його раніше за поріг.
+ALERT_GROUP_WINDOW_SECONDS = 120
 SCHEMA_VERSION = 1
 HEARTBEAT_SECONDS = 4 * 60
 
@@ -466,26 +469,112 @@ def collect_alerts(days, now):
     return alerts
 
 
-def alert_message(days, alerts, queue=DEFAULT_QUEUE):
-    lines = [f"⚙️ Службове сповіщення | Світло Волинь {queue}"]
-    for date, kind, duration in alerts:
-        formatted = datetime.fromisoformat(date).strftime("%d.%m.%Y")
-        state = days[date]
+def collect_group_alerts(snapshots, now):
+    """Пороги, історія та нічний захист залишаються окремими для кожної дати/групи."""
+    due = [
+        (queue, date, kind, duration)
+        for queue, snapshot in snapshots.items()
+        for date, kind, duration in collect_alerts(snapshot["days"], now)
+    ]
+    due_keys = {(queue, date, kind) for queue, date, kind, _ in due}
+
+    def seconds_until_failure_alert(state):
+        failure_age = elapsed_seconds(state.get("failure_since"), now)
+        if failure_age is None:
+            return None
+        remaining = FIRST_ALERT_SECONDS - failure_age
+        last_age = elapsed_seconds(state.get("last_alert_at"), now)
+        if last_age is not None:
+            remaining = max(remaining, REPEAT_ALERT_SECONDS - last_age)
+        return remaining
+
+    result = []
+    for event in due:
+        queue, date, kind, duration = event
+        state = snapshots[queue]["days"][date]
+        defer = False
         if kind == "failure":
-            title = "Збій триває" if state.get("last_alert_at") else "Збій монітора"
+            # При спільному збої дві групи можуть досягнути порога
+            # через кілька секунд одна після одної. Дочекаємося сусідньої
+            # перевірки, якщо обидва таймери майже збігаються.
+            own_remaining = seconds_until_failure_alert(state)
+            for other, snapshot in snapshots.items():
+                if other == queue or (other, date, kind) in due_keys:
+                    continue
+                peer = snapshot["days"].get(date, {})
+                if (
+                    peer.get("status") != "error"
+                    or peer.get("error") != state.get("error")
+                    or bool(peer.get("last_alert_at")) != bool(state.get("last_alert_at"))
+                    or is_midnight_date_delay(date, peer, now)
+                ):
+                    continue
+                peer_remaining = seconds_until_failure_alert(peer)
+                if (
+                    own_remaining is not None and peer_remaining is not None
+                    and 0 < peer_remaining
+                    and peer_remaining - own_remaining <= ALERT_GROUP_WINDOW_SECONDS
+                ):
+                    defer = True
+                    break
+        if not defer:
+            result.append(event)
+    return result
+
+
+def group_alert_message(snapshots, alerts):
+    # Одна подія для кількох груп, якщо дата, тип і причина (або
+    # результат відновлення) збігаються. Різні причини не об'єднуємо.
+    blocks = {}
+    queues = []
+    for queue, date, kind, duration in alerts:
+        state = snapshots[queue]["days"][date]
+        detail = (
+            state.get("error", "Причина невідома") if kind == "failure"
+            else state["status"]
+        )
+        blocks.setdefault((date, kind, detail), []).append(
+            (queue, duration, bool(state.get("last_alert_at")))
+        )
+        if queue not in queues:
+            queues.append(queue)
+
+    queues.sort()
+    heading = " / ".join(queues)
+    lines = [f"⚙️ Службове сповіщення | Світло Волинь {heading}"]
+    for (date, kind, detail), affected in sorted(blocks.items()):
+        affected.sort()
+        formatted = datetime.fromisoformat(date).strftime("%d.%m.%Y")
+        names = [queue for queue, _, _ in affected]
+        # Для одиночної групи зберігаємо звичний заголовок;
+        # у спільному повідомленні кожен блок називає свої групи.
+        group_label = ""
+        if len(queues) > 1:
+            label = "Групи" if len(names) > 1 else "Група"
+            group_label = f" | {label} {', '.join(names)}"
+        if kind == "failure":
+            title = "Збій триває" if all(sent for _, _, sent in affected) else "Збій монітора"
+            durations = [duration for _, duration, _ in affected]
+            minimum, maximum = min(durations), max(durations)
+            duration_label = str(minimum) if minimum == maximum else f"{minimum}–{maximum}"
             lines.append(
-                f"⚠️ {title} | {formatted} | {duration} хв\n"
-                f"{state.get('error', 'Причина невідома')}\n"
+                f"⚠️ {title}{group_label} | {formatted} | {duration_label} хв\n"
+                f"{detail}\n"
                 "Непідтверджений графік заблоковано."
             )
         else:
             details = (
-                "Графік підтверджено."
-                if state["status"] == "verified"
+                "Графік підтверджено." if detail == "verified"
                 else "Джерело відповідає, графік відсутній."
             )
-            lines.append(f"✅ Роботу відновлено | {formatted}\n{details}")
+            lines.append(f"✅ Роботу відновлено{group_label} | {formatted}\n{details}")
     return "\n\n".join(lines)
+
+
+def alert_message(days, alerts, queue=DEFAULT_QUEUE):
+    # Сумісність з одиночним режимом та попередніми перевірками.
+    return group_alert_message({queue: {"days": days}},
+                               [(queue, date, kind, duration) for date, kind, duration in alerts])
 
 
 def alert_config():
@@ -494,8 +583,8 @@ def alert_config():
     digits = chat_id.removeprefix("-")
     if not token or not digits.isascii() or not digits.isdecimal():
         raise RuntimeError("Не задано секрети службових сповіщень")
-    if int(chat_id) == 0 or int(chat_id) == -1005797244247:
-        raise RuntimeError("Службові сповіщення не можна надсилати в основний канал")
+    if int(chat_id) <= 0:
+        raise RuntimeError("Для службових сповіщень потрібен ID особистого чату (додатне число)")
     return token, chat_id
 
 
@@ -514,17 +603,27 @@ def send_alert(message, token, chat_id):
         raise RuntimeError("Не вдалося надіслати службове сповіщення через Telegram") from None
 
 
-def deliver_alerts(days, now, config, queue=DEFAULT_QUEUE):
-    alerts = collect_alerts(days, now)
+def deliver_group_alerts(snapshots, now, config):
+    alerts = collect_group_alerts(snapshots, now)
     if not alerts:
-        return
-    send_alert(alert_message(days, alerts, queue), *config)
-    for date, kind, _ in alerts:
+        return set()
+    # Одна відправка для всіх подій цього запуску. Відмітки про
+    # доставку ставимо лише після підтвердження від Telegram.
+    send_alert(group_alert_message(snapshots, alerts), *config)
+    changed = set()
+    for queue, date, kind, _ in alerts:
+        state = snapshots[queue]["days"][date]
         if kind == "failure":
-            days[date]["last_alert_at"] = timestamp(now)
+            state["last_alert_at"] = timestamp(now)
         else:
-            days[date].pop("pending_recovery_at", None)
+            state.pop("pending_recovery_at", None)
+        changed.add(queue)
     print("Службове сповіщення надіслано", flush=True)
+    return changed
+
+
+def deliver_alerts(days, now, config, queue=DEFAULT_QUEUE):
+    return deliver_group_alerts({queue: {"days": days}}, now, config)
 
 
 def should_write_health(previous, snapshot, now):
@@ -593,15 +692,9 @@ def run_group(queue, started, sources):
     if should_write_health(health, snapshot, datetime.now(KYIV)):
         save_json(health_file, snapshot)
 
-    # Дані 5.1 поки перевіряємо без додаткових службових повідомлень,
-    # до підключення каналів цієї групи.
-    if HEALTH_V2 and queue == DEFAULT_QUEUE:
-        config = alert_config()
-        if collect_alerts(days, datetime.now(KYIV)):
-            deliver_alerts(days, datetime.now(KYIV), config, queue)
-            save_json(health_file, snapshot)
-
-    return errors, internal_errors
+    # Повертаємо свіжий знімок навіть якщо heartbeat ще не потребує запису.
+    # Стан джерела вже збережено, тому помилка відправки не блокує графіки.
+    return errors, internal_errors, snapshot
 
 
 def main():
@@ -619,15 +712,33 @@ def main():
     sources = {day: SharedSource(day) for day in ("today", "tomorrow")}
     errors = 0
     internal_errors = 0
+    snapshots = {}
     for queue in ACTIVE_QUEUES:
         try:
-            group_errors, group_internal = run_group(queue, started, sources)
+            group_errors, group_internal, snapshot = run_group(queue, started, sources)
+            snapshots[queue] = snapshot
             errors += group_errors
             internal_errors += group_internal
         except Exception as error:
             # Несправність окремої групи не блокує інші групи.
             print(f"Група {queue} | ПОМИЛКА: {clean_error(error)}", flush=True)
             internal_errors += 1
+
+    if HEALTH_V2 and snapshots:
+        try:
+            changed = deliver_group_alerts(snapshots, datetime.now(KYIV), alert_config())
+        except Exception as error:
+            print(f"Службові сповіщення | ПОМИЛКА: {clean_error(error)}", flush=True)
+            internal_errors += 1
+        else:
+            # Кожен файл зберігається окремо. Помилка одного архіву не
+            # заважає зберегти підтверджену доставку для іншої групи.
+            for queue in sorted(changed):
+                try:
+                    save_json(group_paths(queue)[2], snapshots[queue])
+                except Exception as error:
+                    print(f"Група {queue} | ПОМИЛКА збереження сповіщення: {clean_error(error)}", flush=True)
+                    internal_errors += 1
 
     if not HEALTH_V2:
         print("Перехідний режим: статус запуску зберігає попередню поведінку")
@@ -644,7 +755,7 @@ if __name__ == "__main__":
     args = parser.parse_args()
     if args.mode == "test-alert":
         send_alert(
-            "✅ Тест службових сповіщень | Світло Волинь 3.1",
+            "✅ Тест службових сповіщень | Світло Волинь " + " / ".join(ACTIVE_QUEUES),
             *alert_config()
         )
         print("Тестове службове сповіщення надіслано")
