@@ -2,6 +2,7 @@
 import os
 import json
 import hashlib
+import re
 import requests
 import time
 
@@ -38,6 +39,8 @@ REPEAT_ALERT_SECONDS = 60 * 60
 ALERT_GROUP_WINDOW_SECONDS = 120
 SCHEMA_VERSION = 1
 HEARTBEAT_SECONDS = 4 * 60
+IMAGE_RETENTION_DAYS = 14
+ARCHIVE_IMAGE_PATTERN = re.compile(r"(\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2})_(?:today|tomorrow)\.png")
 
 # 3.1 залишається сумісною з наявним ботом.
 # Інші групи мають окремі JSON-файли в archive/groups/<група>/.
@@ -82,6 +85,52 @@ def save_json(path, data):
     )
 
     temporary.replace(path)
+
+
+
+def cleanup_old_images(now):
+    """Один раз на локальну добу, лише оригінальні PNG нашого формату."""
+    local_now = now.astimezone(KYIV)
+    today = local_now.date().isoformat()
+    marker = ARCHIVE / "image_cleanup.json"
+    # Не переходити за символічними посиланнями і не чіпати інші каталоги.
+    if (ARCHIVE.is_symlink() or IMAGES.is_symlink() or marker.is_symlink()
+            or marker.with_suffix(".tmp").is_symlink()):
+        raise RuntimeError("Нестандартний шлях архіву зображень")
+    if not IMAGES.is_dir():
+        return 0
+
+    previous = load_json(marker)
+    if isinstance(previous, dict) and previous.get("last_cleanup_date") == today:
+        return 0
+
+    # Git checkout встановлює новий mtime старим файлам. Використовуємо
+    # саме дату/час отримання зі сформованої монітором назви PNG.
+    cutoff = local_now - timedelta(days=IMAGE_RETENTION_DAYS)
+    deleted = 0
+    for path in IMAGES.iterdir():
+        match = ARCHIVE_IMAGE_PATTERN.fullmatch(path.name)
+        if match is None or path.is_symlink() or not path.is_file():
+            continue
+        try:
+            created = datetime.strptime(match.group(1), "%Y-%m-%d_%H-%M-%S").replace(tzinfo=KYIV)
+        except ValueError:
+            # Невалідні або сторонні назви не видаляємо.
+            continue
+        if created < cutoff:
+            path.unlink()
+            deleted += 1
+
+    # Позначаємо очищення лише після успішного завершення. Не видаляємо
+    # зображення з Git-історії, JSON, журнали чи опубліковані Viber JPEG.
+    save_json(marker, {
+        "last_cleanup_date": today,
+        "retention_days": IMAGE_RETENTION_DAYS,
+        "deleted": deleted,
+    })
+    print(f"Архів PNG | Очищення: видалено {deleted} файлів старше {IMAGE_RETENTION_DAYS} днів", flush=True)
+    return deleted
+
 
 
 def fetch_image(day):
@@ -739,6 +788,13 @@ def main():
                 except Exception as error:
                     print(f"Група {queue} | ПОМИЛКА збереження сповіщення: {clean_error(error)}", flush=True)
                     internal_errors += 1
+
+    # При звичайному запуску очищення не залежить від доступності
+    # джерела або Telegram. Власна помилка очищення не блокує перевірку.
+    try:
+        cleanup_old_images(datetime.now(KYIV))
+    except Exception as error:
+        print(f"Архів PNG | ПОПЕРЕДЖЕННЯ: {clean_error(error)}", flush=True)
 
     if not HEALTH_V2:
         print("Перехідний режим: статус запуску зберігає попередню поведінку")
