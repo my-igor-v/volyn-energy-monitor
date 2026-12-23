@@ -1,11 +1,11 @@
 {
   "schema_version": 1,
-  "checked_at": "2026-12-23T22:08:43.670357+02:00",
+  "checked_at": "2026-12-23T22:13:35.323381+02:00",
   "days": {
     "2026-12-23": {
       "status": "verified",
-      "checked_at": "2026-12-23T22:08:43.540661+02:00",
-      "last_success_at": "2026-12-23T22:08:43.540661+02:00",
+      "checked_at": "2026-12-23T22:13:26.912279+02:00",
+      "last_success_at": "2026-12-23T22:13:26.912279+02:00",
       "previously_available": true,
       "schedule": {
         "date": "2026-12-23",
@@ -67,68 +67,12 @@
       }
     },
     "2026-12-24": {
-      "status": "verified",
-      "checked_at": "2026-12-23T22:08:43.668916+02:00",
+      "status": "error",
+      "checked_at": "2026-12-23T22:13:35.322935+02:00",
       "previously_available": true,
       "last_success_at": "2026-12-23T22:08:43.668916+02:00",
-      "schedule": {
-        "date": "2026-12-24",
-        "updated": "2026-12-23T21:34:00",
-        "received": "2026-12-23T21:36:47.627962+02:00",
-        "queue": "5.1",
-        "slots": [
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0
-        ],
-        "intervals": [],
-        "off_minutes": 0
-      }
+      "error": "HTTP 502: {\"error\":\"Invalid PNG image | HTTP: 200 | Type: image/png | Size: 2 bytes | Signature: 7b 7d | Path: /media/2026/12/6b2c225e2d660_GPV.png\"}",
+      "failure_since": "2026-12-23T22:13:35.322935+02:00"
     }
   }
 }
