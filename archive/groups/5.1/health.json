@@ -1,12 +1,12 @@
 {
   "schema_version": 1,
-  "checked_at": "2026-12-27T21:49:08.794585+02:00",
+  "checked_at": "2026-12-27T21:51:10.352777+02:00",
   "days": {
     "2026-12-27": {
       "status": "verified",
-      "checked_at": "2026-12-27T21:49:06.311349+02:00",
+      "checked_at": "2026-12-27T21:51:02.112480+02:00",
       "previously_available": true,
-      "last_success_at": "2026-12-27T21:49:06.311349+02:00",
+      "last_success_at": "2026-12-27T21:51:02.112480+02:00",
       "schedule": {
         "date": "2026-12-27",
         "updated": "2026-12-27T20:57:00",
@@ -70,71 +70,12 @@
       }
     },
     "2026-12-28": {
-      "status": "verified",
-      "checked_at": "2026-12-27T21:49:08.419673+02:00",
+      "status": "error",
+      "checked_at": "2026-12-27T21:51:10.352549+02:00",
       "previously_available": true,
       "last_success_at": "2026-12-27T21:49:08.419673+02:00",
-      "schedule": {
-        "date": "2026-12-28",
-        "updated": "2026-12-27T21:45:00",
-        "received": "2026-12-27T21:49:08.419673+02:00",
-        "queue": "5.1",
-        "slots": [
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          1,
-          1,
-          1,
-          1,
-          1,
-          1,
-          1,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          1,
-          1,
-          1,
-          1,
-          1,
-          1,
-          1,
-          0,
-          0,
-          0,
-          0
-        ],
-        "intervals": [
-          "11:30–15:00",
-          "18:30–22:00"
-        ],
-        "off_minutes": 420
-      }
+      "error": "HTTP 502: {\"error\":\"Invalid PNG image | HTTP: 200 | Type: image/png | Size: 2 bytes | Signature: 7b 7d | Path: /media/2026/12/6b316ad7bbb8b_GPV.png\"}",
+      "failure_since": "2026-12-27T21:51:10.352549+02:00"
     }
   }
 }
