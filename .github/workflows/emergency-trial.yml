@@ -1,0 +1,42 @@
+name: Emergency trial
+on:
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: Reviewed commit SHA (40 hex)
+        type: string
+        required: true
+      mode:
+        type: choice
+        options: [fixtures, public-get]
+        default: fixtures
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: volyn-emergency-monitor
+  cancel-in-progress: false
+jobs:
+  trial:
+    if: github.ref == 'refs/heads/main' && github.sha == inputs.sha && vars.EMERGENCY_MONITOR_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+          check-latest: false
+      - run: >-
+          python -m pip install --only-binary=:all: --no-deps requests==2.34.2 urllib3==2.8.0 idna==3.21 charset-normalizer==3.5.3 certifi==2026.11.20
+      - run: python -m pip check
+      - if: inputs.mode == 'fixtures'
+        run: python -B -m unittest test_emergency_history test_emergency_sources test_emergency_classifier test_emergency_monitor test_emergency_pilot test_emergency_fixes
+      - if: inputs.mode == 'public-get'
+        env:
+          EMERGENCY_MONITOR_ENABLED: ${{ vars.EMERGENCY_MONITOR_ENABLED }}
+        run: python -B emergency_monitor.py --initialize --folder "$(mktemp -d)"

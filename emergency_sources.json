@@ -1,0 +1,82 @@
+[
+  {
+    "id": "minenergo_telegram",
+    "publisher": "minenergo",
+    "platform": "telegram",
+    "url": "https://t.me/s/energyofukraine",
+    "official": true,
+    "primary": true,
+    "enabled": true,
+    "interval_minutes": 5
+  },
+  {
+    "id": "ukrenergo_telegram",
+    "publisher": "ukrenergo",
+    "platform": "telegram",
+    "url": "https://t.me/s/Ukrenergo",
+    "official": true,
+    "primary": true,
+    "enabled": true,
+    "interval_minutes": 5
+  },
+  {
+    "id": "volyn_ova_telegram",
+    "publisher": "volyn_ova",
+    "platform": "telegram",
+    "url": "https://t.me/s/volynskaODA",
+    "official": true,
+    "primary": true,
+    "enabled": true,
+    "interval_minutes": 5
+  },
+  {
+    "id": "volynoblenergo_html",
+    "publisher": "volynoblenergo",
+    "platform": "html",
+    "url": "https://energy.volyn.ua/pro-tovarystvo/novyny/",
+    "official": true,
+    "primary": false,
+    "enabled": true,
+    "interval_minutes": 15
+  },
+  {
+    "id": "suspilne_rss",
+    "publisher": "suspilne",
+    "platform": "rss",
+    "url": "https://suspilne.media/rss/all.rss",
+    "official": false,
+    "primary": false,
+    "enabled": true,
+    "interval_minutes": 15
+  },
+  {
+    "id": "ukrinform_rss",
+    "publisher": "ukrinform",
+    "platform": "rss",
+    "url": "https://www.ukrinform.ua/rss/rubric-economy",
+    "official": false,
+    "primary": false,
+    "enabled": true,
+    "interval_minutes": 15
+  },
+  {
+    "id": "interfax_rss",
+    "publisher": "interfax",
+    "platform": "rss",
+    "url": "https://interfax.com.ua/news/last.rss",
+    "official": false,
+    "primary": false,
+    "enabled": true,
+    "interval_minutes": 15
+  },
+  {
+    "id": "kmu_rss",
+    "publisher": "kmu",
+    "platform": "rss",
+    "url": "https://www.kmu.gov.ua/api/rss",
+    "official": true,
+    "primary": false,
+    "enabled": true,
+    "interval_minutes": 30
+  }
+]

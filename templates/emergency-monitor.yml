@@ -1,0 +1,140 @@
+# Inactive future persistence template. Never use for the first read-only trial.
+name: Emergency observation
+on:
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: Reviewed commit SHA (40 hex)
+        type: string
+        required: true
+      initialize:
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: volyn-emergency-monitor
+  cancel-in-progress: false
+env:
+  FIRST: ${{ inputs.initialize }}
+jobs:
+  observe:
+    if: github.ref == 'refs/heads/main' && github.sha == inputs.sha && vars.EMERGENCY_MONITOR_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs:
+      degraded: ${{ steps.cycle.outputs.degraded }}
+      base: ${{ steps.base.outputs.sha }}
+      snapshot: ${{ steps.export.outputs.snapshot }}
+      part0: ${{ steps.export.outputs.part0 }}
+      part1: ${{ steps.export.outputs.part1 }}
+      part2: ${{ steps.export.outputs.part2 }}
+      part3: ${{ steps.export.outputs.part3 }}
+      part4: ${{ steps.export.outputs.part4 }}
+      part5: ${{ steps.export.outputs.part5 }}
+      part6: ${{ steps.export.outputs.part6 }}
+      part7: ${{ steps.export.outputs.part7 }}
+      part8: ${{ steps.export.outputs.part8 }}
+      part9: ${{ steps.export.outputs.part9 }}
+      part10: ${{ steps.export.outputs.part10 }}
+      part11: ${{ steps.export.outputs.part11 }}
+      part12: ${{ steps.export.outputs.part12 }}
+      part13: ${{ steps.export.outputs.part13 }}
+      part14: ${{ steps.export.outputs.part14 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+          check-latest: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: refs/heads/emergency-state
+          path: emergency-data
+          persist-credentials: false
+      - run: >-
+          python -m pip install --only-binary=:all: --no-deps requests==2.34.2 urllib3==2.8.0 idna==3.21 charset-normalizer==3.5.3 certifi==2026.11.20
+      - run: python -m pip check
+      - id: base
+        run: |
+          echo "sha=$(git -C emergency-data rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "DATA=$RUNNER_TEMP/emergency" >> "$GITHUB_ENV"
+      - run: python -B emergency_transfer.py prepare
+      - id: cycle
+        env:
+          EMERGENCY_MONITOR_ENABLED: ${{ vars.EMERGENCY_MONITOR_ENABLED }}
+        run: |
+          args=()
+          if [[ "$FIRST" == true ]]; then args+=(--initialize); fi
+          python -B emergency_monitor.py --folder "$DATA" "${args[@]}" || {
+            rc=$?
+            if [[ "$rc" != 2 ]]; then exit "$rc"; fi
+            echo "degraded=true" >> "$GITHUB_OUTPUT"
+          }
+      - id: export
+        run: python -B emergency_transfer.py export
+  persist:
+    needs: observe
+    if: github.ref == 'refs/heads/main' && github.sha == inputs.sha && vars.EMERGENCY_MONITOR_ENABLED == 'true'
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+          check-latest: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: refs/heads/emergency-state
+          path: emergency-data
+          persist-credentials: false
+      - env:
+          BASE: ${{ needs.observe.outputs.base }}
+          SNAPSHOT: ${{ needs.observe.outputs.snapshot }}
+          PART0: ${{ needs.observe.outputs.part0 }}
+          PART1: ${{ needs.observe.outputs.part1 }}
+          PART2: ${{ needs.observe.outputs.part2 }}
+          PART3: ${{ needs.observe.outputs.part3 }}
+          PART4: ${{ needs.observe.outputs.part4 }}
+          PART5: ${{ needs.observe.outputs.part5 }}
+          PART6: ${{ needs.observe.outputs.part6 }}
+          PART7: ${{ needs.observe.outputs.part7 }}
+          PART8: ${{ needs.observe.outputs.part8 }}
+          PART9: ${{ needs.observe.outputs.part9 }}
+          PART10: ${{ needs.observe.outputs.part10 }}
+          PART11: ${{ needs.observe.outputs.part11 }}
+          PART12: ${{ needs.observe.outputs.part12 }}
+          PART13: ${{ needs.observe.outputs.part13 }}
+          PART14: ${{ needs.observe.outputs.part14 }}
+        run: |
+          set -euo pipefail
+          test "$(git -C emergency-data rev-parse HEAD)" = "$BASE"
+          python -B emergency_transfer.py commit-ready
+      - run: |
+          set -euo pipefail
+          cd emergency-data
+          git add -- HEAD.json state.json backup.json
+          if [[ -f faults.json ]]; then git add -- faults.json; fi
+          if git diff --cached --quiet; then exit 0; fi
+          git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m "Emergency checkpoint"
+      - working-directory: emergency-data
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
+          echo "::add-mask::$auth"
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" push origin HEAD:refs/heads/emergency-state
+      - if: needs.observe.outputs.degraded == 'true'
+        run: exit 1
