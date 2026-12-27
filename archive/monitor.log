@@ -833,3 +833,7 @@
 [2026-12-27 23:31:40] TOMORROW | 5.1 | ПОМИЛКА: HTTP 502: {"error":"Invalid PNG image | HTTP: 200 | Type: image/png | Size: 2 bytes | Signature: 7b 7d | Path: /media/2026/12/6b316ad7bbb8b_GPV.png"}
 [2026-12-27 23:54:48] TODAY | 3.1 | ПОМИЛКА: HTTP 502: {"error":"Invalid PNG image | HTTP: 200 | Type: image/png | Size: 2 bytes | Signature: 7b 7d | Path: /media/2026/12/6b317bacbe32d_GPV.png"}
 [2026-12-27 23:54:48] TODAY | 5.1 | ПОМИЛКА: HTTP 502: {"error":"Invalid PNG image | HTTP: 200 | Type: image/png | Size: 2 bytes | Signature: 7b 7d | Path: /media/2026/12/6b317bacbe32d_GPV.png"}
+[2026-12-28 00:01:39] TODAY | 3.1 | ПОМИЛКА: Графік відхилено: Неправильна дата: 2026-12-27, очікується 2026-12-28
+[2026-12-28 00:01:40] TOMORROW | 3.1 | ПОМИЛКА: Графік відхилено: Неправильна дата: 2026-12-28, очікується 2026-12-29
+[2026-12-28 00:01:40] TODAY | 5.1 | ПОМИЛКА: Графік відхилено: Неправильна дата: 2026-12-27, очікується 2026-12-28
+[2026-12-28 00:01:40] TOMORROW | 5.1 | ПОМИЛКА: Графік відхилено: Неправильна дата: 2026-12-28, очікується 2026-12-29
