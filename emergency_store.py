@@ -143,6 +143,11 @@ def validate(state):
         if len(item.get("articles", {})) > 256:
             raise ValueError("Article cache")
         for key, success in item.get("articles", {}).items():
+            if isinstance(success, list):
+                outcome, at = success
+                if outcome not in ("USEFUL", "NO_INFO") or history.stamp(datetime.fromisoformat(at)) != at:
+                    raise ValueError("Некоректний кеш")
+                success = outcome
             if not re.fullmatch("[a-f0-9]{64}", key) or (type(success) is not bool and success not in ("USEFUL","NO_INFO")):
                 raise ValueError("Некоректна стаття")
         if item.get("retry_after") and item["next_attempt"] < item["retry_after"]:

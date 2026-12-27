@@ -16,6 +16,7 @@ from xml.etree.ElementTree import ParseError
 import requests
 
 import emergency_articles as articles
+import emergency_diagnostics as report
 from emergency_links import canonical
 import emergency_history as history
 import emergency_sources as adapters
@@ -24,6 +25,9 @@ from emergency_store import Conflict, LostHistory, atomic, read, save, serialize
 
 stamp = history.stamp
 DAY = timedelta(days=1)
+DIAGNOSTIC_RETENTION = timedelta(days=30)
+FAULT_RETENTION = timedelta(days=30)
+FAULT_LIMIT = 30
 QUIET_HOURS = {"minenergo": 24, "ukrenergo": 48, "volyn_ova": 48,
                "volynoblenergo": 45*24, "suspilne": 6, "ukrinform": 24,
                "interfax": 12, "kmu": 72}
@@ -40,6 +44,7 @@ class Result:
     attempted: str | None = None
     requests: int = 0
     articles: dict = field(default_factory=dict)
+    expired_cache: int = 0
     article_meta: dict = field(default_factory=dict)
     outcomes: dict = field(default_factory=dict)
     article_bytes: int = 0
@@ -48,28 +53,60 @@ class Result:
     first_attempt: str | None = None
     queued: str | None = None
     finished: str | None = None
+    elapsed_ms: float | None = None
+    attempt_stats: list = field(default_factory=list)
+    parse_stats: dict = field(default_factory=dict)
+    base_retry: float | None = None
+    failure: str | None = None
+    article_stats: dict = field(default_factory=dict)
+    article_pair: tuple = ()
+    facts: list = field(default_factory=list)
+    observed_start: str | None = None
+    observed_end: str | None = None
+    observed_http: int | None = None
+    observed_bytes: int | None = None
+    selected: list = field(default_factory=list)
+    relevant: int = 0
+    reused: int = 0
+    contradictory: int = 0
+    insufficient: int = 0
 
 
 def poll(source, get=requests.get, trace=None):
+    progress = getattr(trace, "progress", None)
     result = Result()
+    begin = time.monotonic()
 
     def observe(*args, **kwargs):
         result.requests += 1
         if trace:
             trace(result.requests, 0)
+        attempt = dict(http=None, bytes=0, retry_after_s=None)
+        result.attempt_stats.append(attempt)
+        result.observed_start = result.observed_start or stamp(datetime.now(timezone.utc))
+        if progress:
+            progress(0, result.body_bytes)
         response = get(*args, **kwargs)
+        attempt["http"] = response.status_code
         result.http = response.status_code
+        if progress:
+            progress(result.http, result.body_bytes)
         chunks = response.iter_content
 
         def counted(*args, **kwargs):
             for chunk in chunks(*args, **kwargs):
                 result.body_bytes += len(chunk)
+                attempt["bytes"] += len(chunk)
+                if progress:
+                    progress(result.http, result.body_bytes)
                 yield chunk
 
         response.iter_content = counted
         after = response.headers.get("Retry-After")
         if after:
-            result.retry = adapters.retry_delay(after) or 0
+            result.base_retry = adapters.retry_delay(after)
+            attempt["retry_after_s"] = result.base_retry
+            result.retry = result.base_retry or 0
             if trace:
                 trace(0, result.retry)
         return response
@@ -79,13 +116,17 @@ def poll(source, get=requests.get, trace=None):
         if not data.strip():
             result.error = "EMPTY"
         else:
-            messages, bad = adapters.parse(source, data)
+            messages, bad = adapters.parse(source, data, stats=result.parse_stats)
             result.messages = tuple(messages)
             result.partial = bool(bad)
     except adapters.FetchError as exc:
         result.error = "HTTP" if str(exc).startswith("HTTP ") else "NETWORK"
+        if result.body_bytes > 4_000_000:
+            result.failure = "SIZE_LIMIT"
     except (ValueError, ParseError):
         result.error = "STRUCTURE"
+    result.elapsed_ms = round((time.monotonic()-begin)*1000,3)
+    result.observed_end = stamp(datetime.now(timezone.utc))
     result.detail = result.error
     return result
 
@@ -109,6 +150,12 @@ def timed_worker(worker, source, index, deadline):
 
     if time.monotonic() >= deadline:
         return Result(error="BUDGET")
+    def progress(code, size):
+        counters[index+4] = code
+        counters[index+5] = size
+
+    if len(counters) >= index+6:
+        trace.progress = progress
     result = poll(source, trace=trace) if worker is poll else worker(source)
     result.finished = stamp(datetime.now(timezone.utc))
     return result
@@ -119,11 +166,11 @@ def parallel(entries, deadline, worker=poll):
     if not entries or time.monotonic() >= deadline:
         return {s.id: Result(error="BUDGET") for s in entries}
     ctx = multiprocessing.get_context("spawn")
-    progress = ctx.RawArray("q", 4*len(entries))
+    progress = ctx.RawArray("q", 6*len(entries))
     results = {}
     with ctx.Pool(min(3, len(entries)), initializer=bind, initargs=(progress,)) as pool:
         queued = stamp(datetime.now(timezone.utc))
-        jobs = {s.id: pool.apply_async(timed_worker, (worker, s, i*4, deadline))
+        jobs = {s.id: pool.apply_async(timed_worker, (worker, s, i*6, deadline))
                 for i, s in enumerate(entries)}
         while jobs and time.monotonic() < deadline:
             for key, job in list(jobs.items()):
@@ -138,8 +185,12 @@ def parallel(entries, deadline, worker=poll):
     for i, s in enumerate(entries):
         r = results.setdefault(s.id, Result(error="BUDGET"))
         r.queued = queued
-        started, requests_made, retry, first = progress[i*4:i*4+4]
+        started, requests_made, retry, first, code, size = progress[i*6:i*6+6]
         if started:
+            if r.error in ("BUDGET","WORKER"):
+                r.observed_http = code or None
+                r.observed_bytes = size if code or size else None
+                r.base_retry = retry or None
             r.first_attempt = stamp(datetime.fromtimestamp((first or started)/1e6, timezone.utc))
             r.attempted = stamp(datetime.fromtimestamp(started/1e6, timezone.utc))
             r.requests = max(1, requests_made)
@@ -247,7 +298,9 @@ def update(s, old, r, now, planned=None):
                 h["last_downtime_seconds"] = int((now - datetime.fromisoformat(h["down_since"])).total_seconds())
                 h["recovered_at"] = stamp(now)
             h["last_success"] = stamp(now)
-            h.update(window=window, latest=newest, articles=r.articles)
+            h.update(window=window, latest=newest)
+            if r.article_stats or r.articles or "articles" not in h:
+                h["articles"] = r.articles
             h.update(failures=0, down_since=None)
         else:
             h.update(failures=old.get("failures", 0)+1, down_since=h["down_since"] or stamp(now),
@@ -303,7 +356,7 @@ def record(state, signals, now):
             last = stamp(now)
         current[key] = last
     state["alerts"] = current
-    state["journal"] = [e for e in state["journal"] if e["at"] >= stamp(now-history.RETENTION)] + [dict(e, detail=e["kind"]) for e in emitted]
+    state["journal"] = state["journal"] + [dict(e, detail=e["kind"]) for e in emitted]
     return emitted
 
 
@@ -322,31 +375,78 @@ def apply_cycle(state, entries, results, now, planned=None):
     projected = {}
     for s, items, _ in adapters.resolve(rows):
         for m in items:
+            r = results[s.id]
             # Window IDs cover all posts. Retain Volyn evidence and edits of tracked posts.
             revision = results[s.id].listings.get(history.identity(m), m.revision)
             safe = public_message(m, revision)
             known = state["history"]["records"].get(history.identity(safe))
             if known and not m.supplemented:
                 last = history.decode_message(known[-1]["message"])
-                if (last.text == revision and last.edited_at == m.edited_at and
+                if (last.text == revision and last.edited_at == m.edited_at
+                        and last.published_at == m.published_at and last.published_date == m.published_date
+                        and last.event_at == m.event_at and
                         (last.supplemented or (not last.url and safe.url and
                          replace(safe, url="") == last))):
+                    r.reused += 1
+                    facts = known[-1]["events"]
+                    cached = [(e["category"], e["region"], e["stale"]) for e in facts]
+                    r.facts.append(cached)
+                    r.relevant += any(e["region"]=="volyn" and e["category"]!="IRRELEVANT" for e in facts)
                     continue
             if known and m.original_url and not m.original_published_at:
                 prior = history.decode_message(known[-1]["message"])
                 if prior.original_url and prior.original_url == m.original_url and prior.original_published_at:
                     m = replace(m, original_published_at=prior.original_published_at)
-            if known or any(
-                    e.region == "volyn" and e.category != Category.IRRELEVANT
-                    for e in classify(m, as_of=now)):
+            events = classify(m, as_of=now)
+            r.facts.append([(str(e.category),e.region,e.stale) for e in events])
+            r.contradictory += any(e.reason == "Суперечливі дії" for e in events)
+            r.insufficient += any(e.reason.startswith(("Недостатньо доказів","Бракує підтвердження",
+                                                        "Згадка без підтвердженої")) for e in events)
+            relevant = any(e.region == "volyn" and e.category != Category.IRRELEVANT for e in events)
+            r.relevant += relevant
+            if known or relevant or history.digest(history.identity(safe)) in state["history"].get("dedup", {}):
+                r.selected.append(r.facts[-1])
                 projected[m] = public_message(m, revision)
                 messages.append(m)
-    result = history.advance(state["history"], messages, now, gaps=gaps, project=projected.__getitem__)
+    evidence = {}
+    result = history.advance(state["history"], messages, now, gaps=gaps,
+                             project=projected.__getitem__, observations=evidence, cleanup=False)
+    result["evidence_counts"] = evidence
     for domain, status in result["status"].items():
         for flag in ("conflict", "stale"):
             if status[flag]:
                 signals.append((flag.upper(), domain, status["reason"]))
     return result, signals
+
+
+def cleanup(state, folder, now, results=None):
+    start = time.monotonic()
+    before = serialize(state)
+    stats = history.prune(state["history"], now)
+    cache = sum(r.expired_cache for key, r in (results or {}).items()
+                if state["health"].get(key, {}).get("articles") is r.articles)
+    for h in state["health"].values():
+        if "articles" in h:
+            old = h["articles"]
+            h["articles"] = articles.fresh_cache(old, now)
+            cache += len(old) - len(h["articles"])
+    journal = state["journal"]
+    state["journal"] = [e for e in journal if e["at"] >= stamp(now - DIAGNOSTIC_RETENTION)]
+    path = folder / "faults.json"
+    faults = json.loads(path.read_bytes()) if path.exists() else []
+    kept = recent_faults(faults, now)
+    if faults != kept:
+        atomic(path, serialize(kept))
+    after = serialize(state)
+    stats.update(cache=cache, diagnostics=len(journal)-len(state["journal"]), faults=len(faults)-len(kept),
+                 before_bytes=len(before)+len(serialize(faults))+3,
+                 after_bytes=len(after)+len(serialize(kept))+3,
+                 changed=before != after, seconds=time.monotonic()-start)
+    return stats
+
+
+def recent_faults(events, now):
+    return [e for e in events if e["at"] >= stamp(now - FAULT_RETENTION)][-FAULT_LIMIT:]
 
 
 def fault(folder, kind, now):
@@ -356,10 +456,14 @@ def fault(folder, kind, now):
     path = folder / "faults.json"
     try:
         events = json.loads(path.read_bytes()) if path.exists() else []
+        retained = recent_faults(events, now)
+        if retained != events:
+            atomic(path, serialize(retained))
+        events = retained
         if events and events[-1]["kind"] == kind and events[-1]["at"] > stamp(now-DAY):
             return []
         event = dict(kind=kind, at=stamp(now))
-        atomic(path, serialize((events + [event])[-30:]))
+        atomic(path, serialize((events + [event])[-FAULT_LIMIT:]))
         return [event]
     except (OSError, ValueError, TypeError, KeyError, IndexError):
         return [{"kind": kind, "detail": "Журнал помилок недоступний"}]
@@ -372,7 +476,8 @@ def metrics(entries, health, results, now, extra=0):
         ages[s.id] = int((now-datetime.fromisoformat(last)).total_seconds()) if last else None
     available = sum(ages[s.id] is not None and not health[s.id]["down_since"]
                     and not health[s.id]["quiet"] and health[s.id]["phase"] == "COMPLETED" for s in entries)
-    return dict(body_bytes=sum(r.body_bytes+r.article_bytes for r in results.values()),
+    return dict(body_bytes=sum((r.observed_bytes or r.body_bytes)+r.article_bytes for r in results.values()),
+                body_bytes_partial=any(r.error in ("BUDGET","WORKER") and r.attempted for r in results.values()),
                 article_bytes=sum(r.article_bytes for r in results.values()),
                 article_outcomes={k:dict(r.outcomes) for k,r in results.items() if r.outcomes},
                 retries=sum(max(0,r.requests-1) for r in results.values()),
@@ -400,7 +505,16 @@ def cycle(folder, *, enabled=False, initialize=False, entries=None, now=None, bu
     entries = [s for s in (adapters.sources() if entries is None else entries) if s.enabled]
     stages = dict(base=0, articles=0, classify_and_history=0, save=0)
 
-    def measured(stats, state):
+    results, result = {}, {}
+
+    def measured(stats, state, snapshot="SAVED"):
+        mark = time.monotonic()
+        try:
+            stats.update(report.collect(entries, results, result, state, folder, now))
+        except Exception:
+            stats["report_error"] = "UNAVAILABLE"
+        stages["report"] = time.monotonic()-mark
+        stats["snapshot"] = snapshot
         stats["history_bytes"] = len(serialize(state["history"]))
         stats["state_bytes"] = len(serialize(state))
         stats["calendar_missed"] = stats["missed_slots"]
@@ -425,9 +539,16 @@ def cycle(folder, *, enabled=False, initialize=False, entries=None, now=None, bu
             if prev and stamp(now) < prev:
                 raise Conflict("Час змінився під час очікування")
         pending = [s for s in entries if due(s, state["health"].get(s.id), now)]
-        if not pending and not repaired and prev:
+        if not pending and prev:
+            try:
+                result["cleanup"] = cleanup(state, folder, now)
+                changed = repaired or result["cleanup"]["changed"]
+                if changed:
+                    save(folder, state, token)
+            except (OSError, ValueError, Conflict):
+                return {"error": "SAVE_FAILED", "diagnostics": fault(folder, "SAVE_FAILED", now)}
             list(diagnostics(state, entries, now))
-            return {"metrics": measured(metrics(entries, state["health"], {}, now), state), "checked": [], "diagnostics": [], "status": state["history"]["status"]}
+            return {"metrics": measured(metrics(entries, state["health"], {}, now), state, "SAVED" if changed else "NOT_WRITTEN"), "checked": [], "diagnostics": [], "status": state["history"]["status"]}
         # Give a delayed reserve a slot before retrying a stalled platform.
         pending.sort(key=lambda s: state["health"].get(s.id, {}).get("next_attempt", ""))
         if len(pending) > 3 and all(s.primary for s in pending[:3]):
@@ -440,6 +561,9 @@ def cycle(folder, *, enabled=False, initialize=False, entries=None, now=None, bu
         mark = time.monotonic()
         for s in pending:
             r = results.setdefault(s.id, Result(error="BUDGET"))
+            r.facts, r.selected = [], []
+            r.reused = r.relevant = r.contradictory = r.insufficient = 0
+            r.article_stats, r.article_pair = {}, ()
             r.listings = {history.identity(m): m.revision for m in r.messages}
         extra = 0
         stages["listing"] = time.monotonic()-mark
@@ -458,15 +582,19 @@ def cycle(folder, *, enabled=False, initialize=False, entries=None, now=None, bu
         if repaired:
             signals.append(("HISTORY_RESTORED", "storage", "Відновлено з перевіреної копії"))
         events = record(state, signals, now)
+        try:
+            result["cleanup"] = cleanup(state, folder, now, results)
+        except OSError:
+            return {"error":"SAVE_FAILED", "diagnostics":fault(folder, "SAVE_FAILED", now)}
         stages["diagnostics"] = time.monotonic()-mark
         if time.monotonic() >= deadline:
-            return {"error": "BUDGET", "metrics": measured(dict(stats, budget=True), state), "diagnostics": fault(folder, "BUDGET", now)}
+            return {"error": "BUDGET", "metrics": measured(dict(stats, budget=True), state, "UNSAVED"), "diagnostics": fault(folder, "BUDGET", now)}
         try:
             mark = time.monotonic()
             save(folder, state, token)
             stages["save"] = time.monotonic()-mark
         except (OSError, ValueError, Conflict):
-            return {"error": "SAVE_FAILED", "metrics": measured(stats, state), "diagnostics": fault(folder, "SAVE_FAILED", now)}
+            return {"error": "SAVE_FAILED", "metrics": measured(stats, state, "UNSAVED"), "diagnostics": fault(folder, "SAVE_FAILED", now)}
         return {"metrics": measured(stats, state), "checked": [k for k in results if state["health"][k]["phase"] != "NOT_STARTED"], "diagnostics": events, "gaps": result["gaps"],
                 "status": result["status"]}
 
@@ -490,11 +618,13 @@ if __name__ == "__main__":
     except Exception:
         output = {"error": "CYCLE_FAILED"}
     stats = output.get("metrics", {})
-    if path := os.getenv("GITHUB_STEP_SUMMARY"):
-        with open(path, "a", encoding="utf8") as summary:
-            print("### Emergency monitor\n\n```json", json.dumps(stats, indent=2), "```", sep="\n", file=summary)
     if stats.get("all_down") or stats.get("budget") or stats.get("available") == 0:
         print("::warning::Emergency monitor degraded")
         output.setdefault("error", "NO_DATA_OR_BUDGET")
+    if path := os.getenv("GITHUB_STEP_SUMMARY"):
+        try:
+            report.write_summary(path, output)
+        except (OSError, ValueError, KeyError, TypeError):
+            output["summary_error"] = "UNAVAILABLE"
     print(json.dumps(output, ensure_ascii=False))
     sys.exit(2 if output.get("error") == "NO_DATA_OR_BUDGET" else int("error" in output))

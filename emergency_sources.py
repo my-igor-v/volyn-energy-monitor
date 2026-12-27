@@ -159,11 +159,14 @@ def message(s, uid, url, **fields):
                    url=url, official=s.official, source_id=s.id, **fields)
 
 
-def telegram(s, data):
+def telegram(s, data, rejected=None):
     channel = urlsplit(s.url).path.split("/")[-1]
     for item in Markup(data).posts:
         match = re.fullmatch(re.escape(channel) + r"/(\d+)", item["id"] or "", re.I)
         if not match or not item.get("text") or not item.get("time"):
+            if rejected is not None:
+                rejected["INVALID_ID" if not match else "MISSING_TEXT" if not item.get("text")
+                         else "MISSING_TIME"] += 1
             yield None
             continue
         try:
@@ -174,6 +177,8 @@ def telegram(s, data):
                           text="" if item.get("media") else item["text"],
                           caption=item["text"] if item.get("media") else "")
         except (ValueError, OverflowError):
+            if rejected is not None:
+                rejected["INVALID_TIME"] += 1
             yield None
 
 
@@ -183,7 +188,7 @@ def same_site(s, url):
             and bool(parts.path.strip("/")))
 
 
-def html_news(s, data):
+def html_news(s, data, rejected=None):
     for href, label in Markup(data).links:
         url = urljoin(s.url, href)
         if not url.startswith(s.url) or url == s.url:
@@ -196,6 +201,8 @@ def html_news(s, data):
             yield message(s, "", url, published_at=None, published_date=date.date(),
                           title=match[2].strip(), text="")
         except ValueError:
+            if rejected is not None:
+                rejected["INVALID_DATE"] += 1
             yield None
 
 
@@ -221,7 +228,7 @@ def attribution(paragraphs):
     return {}
 
 
-def rss(s, data):
+def rss(s, data, rejected=None):
     if "<!DOCTYPE" in data.upper():
         raise ValueError("DTD не підтримується")
     root = ET.fromstring(data)
@@ -230,11 +237,15 @@ def rss(s, data):
     for item in root.findall("./{*}channel/{*}item"):
         fields = {node.tag.split("}")[-1]: (node.text or "").strip() for node in item}
         try:
+            reason = "MISSING_FIELD"
             url = fields["link"]
             title = fields["title"]
+            reason = "EMPTY_TITLE" if not title else "INVALID_LINK"
             if not title or not same_site(s, url):
                 raise ValueError("Пошкоджений запис")
+            reason = "INVALID_CONTENT"
             markup = Markup(fields.get("encoded") or fields.get("description", ""))
+            reason = "INVALID_TIME" if fields.get("pubDate") else "MISSING_TIME"
             edited = fields.get("updated")
             yield message(s, fields.get("guid", ""), url, title=title,
                           published_at=timestamp(fields["pubDate"]),
@@ -242,23 +253,35 @@ def rss(s, data):
                           text=" ".join("".join(markup.words).split()),
                           **attribution(markup.paragraphs))
         except (KeyError, ValueError, OverflowError):
+            if rejected is not None:
+                rejected[reason] += 1
             yield None
 
 
 PARSERS = {"telegram": telegram, "rss": rss, "html": html_news}
 
 
-def parse(s, data):
+def parse(s, data, *, stats=None):
     records = {}
     rejected = 0
-    for msg in PARSERS[s.platform](s, data):
+    reasons = Counter()
+    found = 0
+    for msg in PARSERS[s.platform](s, data, reasons):
+        found += 1
         if msg is None:
             rejected += 1
             continue
         key = msg.message_id or msg.url
         if key in records and records[key].revision != msg.revision:
+            if stats is not None:
+                stats.update(reasons={"CONFLICTING_ID": 1})
             raise ValueError("Різні версії одного запису у відповіді")
+        if key in records:
+            reasons["DUPLICATE"] += 1
         records[key] = msg
+    if stats is not None:
+        stats.update(found=found, accepted=len(records), rejected=found-len(records),
+                     reasons=dict(reasons))
     if not records:
         raise ValueError("Немає придатних публікацій")
     return list(records.values()), rejected

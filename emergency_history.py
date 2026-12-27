@@ -12,7 +12,10 @@ from tempfile import NamedTemporaryFile, TemporaryDirectory
 from emergency_classifier import Category, Message, classify, link_key, relation
 
 TTL = timedelta(hours=12)
-RETENTION = timedelta(days=30)
+PUBLICATION_RETENTION = timedelta(days=7)
+REVISION_RETENTION = timedelta(days=7)
+CHANGE_RETENTION = timedelta(days=30)
+DEDUP_RETENTION = timedelta(days=30)
 AUTHORITY = {"volynoblenergo": 4, "ukrenergo": 3, "minenergo": 2, "volyn_ova": 1}
 RULES = {
     "EMERGENCY_ACTIVE": ("mode", "ACTIVE"),
@@ -58,7 +61,7 @@ def digest(data):
 
 
 def initial():
-    return {"schema_version": 1, "as_of": None, "records": {}, "changes": [], "gaps": [],
+    return {"schema_version": 2, "dedup": {}, "as_of": None, "records": {}, "changes": [], "gaps": [],
             "status": {name: {"value": "UNKNOWN", "at": None, "proof": [],
                               "stale": False, "conflict": False, "conflict_at": None, "incomplete": True,
                               "review": False, "issues": [], "reason": "Немає підтверджень"}
@@ -66,7 +69,12 @@ def initial():
 
 
 def validate(db):
-    if (set(db) != set(initial()) or type(db["schema_version"]) is not int or db["schema_version"] != 1 or
+    keys = set(initial())
+    if db["schema_version"] == 1:
+        keys.remove("dedup")
+    else:
+        validate_compact(db["dedup"])
+    if (set(db) != keys or type(db["schema_version"]) is not int or db["schema_version"] not in (1, 2) or
             not isinstance(db["gaps"], list) or not all(isinstance(g, str) for g in db["gaps"]) or
             set(db["status"]) != set(DOMAINS) or not isinstance(db["changes"], list)):
         raise ValueError("Невідома структура або версія")
@@ -150,7 +158,40 @@ def ingest(db, messages, now, log, project=None):
         if project:
             m = project(m)
         key = identity(m)
-        versions = db["records"].setdefault(key, [])
+        versions = db["records"].get(key, [])
+        prior = db.get("dedup", {}).get(digest(key), [])
+        edited = stamp(m.edited_at)
+        if not versions and not prior and not (m.published_at or m.published_date) and db["as_of"]:
+            log.append(("UNVERIFIED_RETURN", key))
+            continue
+        published = stamp(m.published_at) or (m.published_date.isoformat() if m.published_date else None)
+        previous_date = None
+        if versions:
+            prev_fields = versions[-1]["message"]
+            previous_date = prev_fields.get("published_at") or prev_fields.get("published_date")
+        elif prior:
+            previous_date = prior[-1][2]
+        redated = bool(previous_date and published and previous_date != published)
+        if redated and not (m.event_at and now - TTL < m.event_at <= now):
+            categories = sorted({str(e.category) for e in classify(original, as_of=now)})
+            log.append(("UNVERIFIED_RETURN", key, categories))
+            continue
+        if prior:
+            last = prior[-1]
+            if (not versions and last[0] == m.revision and last[3] == edited
+                    and (last[4] or not m.supplemented) and (not origin_hash(m) or last[5] == origin_hash(m))):
+                log.append(("SAME", key))
+                continue
+            latest_edit = versions[-1]["message"].get("edited_at") if versions else last[3]
+            if ((latest_edit and (not edited or edited < latest_edit))
+                    or any(v[0] == m.revision for v in prior) and (not edited or edited == latest_edit)
+                    and (versions or last[0] != m.revision)):
+                log.append(("OLDER_REVISION", key))
+                continue
+        archived = not versions and not prior and (
+                m.published_at and m.published_at < now - PUBLICATION_RETENTION or
+                not m.published_at and m.published_date and m.published_date < (now - PUBLICATION_RETENTION).date())
+        db["records"][key] = versions
         if versions:
             prev = decode_message(versions[-1]["message"])
             kind = relation(prev, m)
@@ -183,12 +224,41 @@ def ingest(db, messages, now, log, project=None):
                     tokens.append("заперечення")
                 fact["evidence"] = " ".join(tokens)
             facts.append(fact)
+        fresh = [e for e in facts if e["region"] == "volyn" and not e["stale"]
+                 and e["category"] != "IRRELEVANT" and e["event_at"]
+                 and stamp(now - TTL) < e["event_at"] <= stamp(now)]
+        if archived and not fresh:
+            log.append(("UNVERIFIED_RETURN", key))
+            del db["records"][key]
+            continue
         changed = bool(versions and (versions[-1]["hash"] != m.revision or versions[-1]["changed"]))
         row = {"id": digest([key, versions[-1]["id"] if versions else "", stamp(now), encode_message(m)]),
                "changed": changed,
                "received": stamp(now), "message": encode_message(m), "hash": m.revision,
                "events": facts}
-        kind = "NEW_PUBLICATION"
+        kind = "EDIT" if archived else "NEW_PUBLICATION"
+        if archived or redated:
+            row["changed"] = True
+            log.append(("REVIEW_REVISION", key, sorted({str(e["category"]) for e in facts})))
+        if prior and not versions:
+            kind = "EDIT" if last[0] != m.revision else "SUPPLEMENT"
+            # A compact fingerprint is not sufficient evidence for a decision.
+            entry = compact_row(row)
+            if any(v[0] == entry[0] and v[3:6] == entry[3:6] for v in prior):
+                log.append(("OLDER_REVISION", key))
+                del db["records"][key]
+                continue
+            # Re-evaluate the full incoming material, never the fingerprint.
+            # An edit timestamp by itself cannot refresh an old claim.
+            if not fresh:
+                prior.append(entry)
+                del db["records"][key]
+                log.append((kind, key, "COMPACT_ONLY"))
+                log.append(("REVIEW_REVISION", key, entry[6]))
+                continue
+            row["changed"] = True
+            if not redated:
+                log.append(("REVIEW_REVISION", key, entry[6]))
         if versions:
             kind = "EDIT" if versions[-1]["hash"] != m.revision else "SUPPLEMENT"
         log.append((kind, key, [str(e["category"]) for e in facts]))
@@ -287,10 +357,13 @@ def candidates(groups, now, revisions):
     return decisions, issues
 
 
-def decide(db, groups, now, gaps, first):
+def decide(db, groups, now, gaps, first, observations=None):
     # A changed claim cannot reverse a previous decision by itself.
     revisions = {rows[-1]["id"] for rows in db["records"].values() if rows[-1]["changed"]}
     decisions, issues = candidates(groups, now, revisions)
+    if observations is not None:
+        observations["excluded_roots"] = len({uid for ids in issues.values() for uid in ids})
+        observations["eligible_roots"] = len({d[-1] for rows in decisions.values() for d in rows})
     notifications = []
     all_rows = {r["id"]: r for rows in db["records"].values() for r in rows}
     for domain, state in db["status"].items():
@@ -380,22 +453,132 @@ def decide(db, groups, now, gaps, first):
     return notifications
 
 
-def prune(db, now):
-    cutoff = stamp(now - RETENTION)
-    db["changes"] = [c for c in db["changes"] if c["received"] >= cutoff]
-    keep = {uid for c in db["changes"] for uid in c["proof"]}
+def origin_hash(m):
+    origin = [m.origin_link, m.original_publisher, m.original_id, stamp(m.original_published_at)]
+    return digest(origin) if any(origin) else None
+
+
+def compact_row(row):
+    m = decode_message(row["message"])
+    return [row["hash"], row["received"], stamp(m.published_at) or row["message"].get("published_date"),
+            stamp(m.edited_at), m.supplemented, origin_hash(m),
+            sorted({str(e["category"]) for e in row["events"]})]
+
+
+def validate_compact(index):
+    for key, values in index.items():
+        if not re.fullmatch("[a-f0-9]{64}", key) or not isinstance(values, list) or not values:
+            raise ValueError("Індекс дедуплікації")
+        for version, received, published, edited, extra, origin, categories in values:
+            if (not re.fullmatch("[a-f0-9]{64}", version) or type(extra) is not bool
+                    or origin is not None and not re.fullmatch("[a-f0-9]{64}", origin)
+                    or not isinstance(categories, list) or not categories):
+                raise ValueError("Некоректна компактна ревізія")
+            for value in (received, edited if edited is not None else received):
+                if stamp(datetime.fromisoformat(value)) != value:
+                    raise ValueError("Час ревізії")
+            if published is not None:
+                if len(published) == 10:
+                    date.fromisoformat(published)
+                else:
+                    stamp(datetime.fromisoformat(published))
+            for category in categories:
+                Category(category)
+
+
+def protected_rows(db, recent):
+    # Group IDs are revision IDs. Explicit attribution can also join two groups.
+    edges = defaultdict(set)
+    links = defaultdict(set)
+    reasons = defaultdict(set)
+    for change in db["changes"]:
+        reasons["journal"].update(change["proof"])
     for state in db["status"].values():
-        keep.update(state["proof"] + state["issues"])
-    # A retained copy must still point to its primary revision.
+        reasons["proof"].update(state["proof"])
+        reasons["issues"].update(state["issues"])
+        if state["conflict"] or state["conflict_at"]:
+            reasons["conflict"].update(state["issues"] + state["proof"])
+            if len(set(state["issues"] + state["proof"])) < 2:
+                reasons["incomplete_conflict"].update(r["id"] for v in db["records"].values() for r in v)
+    owners = {r["id"]:k for k,v in db["records"].items() for r in v}
     for versions in db["records"].values():
+        latest = versions[-1]["id"]
         for row in versions:
-            if row["received"] >= cutoff or row["id"] in keep:
-                keep.add(row["group"])
-    for key, versions in list(db["records"].items()):
-        if versions[-1]["received"] < cutoff and not any(v["id"] in keep for v in versions):
-            del db["records"][key]
+            uid, root = row["id"], row["group"]
+            edges[uid].add(root)
+            edges[root].add(uid)
+            if root not in owners:
+                reasons["missing_group"].add(uid)
+            if uid != latest:
+                edges[uid].add(latest)
+            m = row["message"]
+            if uid == latest and m.get("url"):
+                links["url", link_key(m["url"])].add(uid)
+            if m.get("original_url"):
+                links["url", link_key(m["original_url"])].add(uid)
+            if uid == latest and m.get("message_id"):
+                links["id", m["publisher"], m["message_id"]].add(uid)
+            if m.get("original_id"):
+                links["id", m.get("original_publisher") or m["publisher"], m["original_id"]].add(uid)
+    # Do not tie every revision together simply because it has the same URL.
+    for members in links.values():
+        keys = {owners[u] for u in members}
+        if len(keys) > 1:
+            anchor = min(members)
+            edges[anchor].update(members)
+            for uid in members:
+                edges[uid].add(anchor)
+    roots = set().union(*reasons.values())
+    keep = roots | recent
+    stack = list(keep)
+    while stack:
+        uid = stack.pop()
+        for dep in edges[uid] - keep:
+            keep.add(dep)
+            stack.append(dep)
+    keep.intersection_update(owners)
+    reasons["linked_or_latest"] = keep - recent - roots
+    return keep, len(roots | reasons["linked_or_latest"]), {k:len(v) for k,v in reasons.items()}
+
+
+def prune(db, now):
+    change_cut = stamp(now - CHANGE_RETENTION)
+    full_cut = stamp(now - PUBLICATION_RETENTION)
+    rev_cut = stamp(now - REVISION_RETENTION)
+    index_cut = stamp(now - DEDUP_RETENTION)
+    count = len(db["changes"])
+    db["changes"] = [c for c in db["changes"] if c["received"] >= change_cut]
+    stats = dict(publications=0, revisions=0, dedup=0, changes=count-len(db["changes"]),
+                 migrated=db["schema_version"] == 1)
+    db["schema_version"] = 2
+    index = db.setdefault("dedup", {})
+    for key, versions in list(index.items()):
+        retained = [v for v in versions if v[1] >= index_cut]
+        stats["dedup"] += len(versions)-len(retained)
+        if retained:
+            index[key] = retained
         else:
-            db["records"][key] = [v for v in versions[:-1] if v["received"] >= cutoff or v["id"] in keep] + versions[-1:]
+            del index[key]
+    recent = {r["id"] for versions in db["records"].values() for r in versions
+              if r["received"] >= (full_cut if r is versions[-1] else rev_cut)}
+    keep, stats["protected"], stats["reasons"] = protected_rows(db, recent)
+    for key, versions in list(db["records"].items()):
+        retained = []
+        for row in versions:
+            if row["id"] in keep:
+                retained.append(row)
+            elif row["received"] >= index_cut:
+                index.setdefault(digest(key), []).append(compact_row(row))
+        if retained:
+            db["records"][key] = retained
+        else:
+            del db["records"][key]
+            stats["publications"] += 1
+        stats["revisions"] += len(versions)-max(1, len(retained))
+    for entries in index.values():
+        if len(entries) > 1:
+            entries.sort(key=lambda v: (v[1], v[3] or ""))
+    return stats
 
 
 def process(path, messages, now, *, gaps=()):
@@ -407,7 +590,7 @@ def process(path, messages, now, *, gaps=()):
     return result
 
 
-def advance(db, messages, now, *, gaps=(), project=None):
+def advance(db, messages, now, *, gaps=(), project=None, observations=None, cleanup=True):
     """Update an isolated snapshot. Caller owns the commit boundary."""
     first = db["as_of"] is None
     if not first and stamp(now) < db["as_of"]:
@@ -416,11 +599,13 @@ def advance(db, messages, now, *, gaps=(), project=None):
     log = []
     ingest(db, messages, now, log, project)
     groups = group_rows(db, log)
-    alerts = decide(db, groups, now, gaps, first)
+    alerts = decide(db, groups, now, gaps, first, observations)
     db.update(as_of=stamp(now), gaps=list(gaps))
-    prune(db, now)
+    if cleanup:
+        prune(db, now)
     new_ids = {item[1] for item in log if item[0] == "NEW_PUBLICATION"}
-    return {"previous": before, "status": db["status"], "log": log,
+    review = [entry for entry in log if entry[0] in ("UNVERIFIED_RETURN", "REVIEW_REVISION")]
+    return {"review_required": bool(review), "previous": before, "status": db["status"], "log": log,
             "new_events": [dict(event, proof=root) for root, members in groups.items()
                            if all(identity(m) in new_ids for m, _ in members)
                            for event in members[0][1]["events"]

@@ -26,7 +26,11 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - env:
+          REVIEWED_SHA: ${{ inputs.sha }}
+        run: |
+          test "$REVIEWED_SHA" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: '3.13'
@@ -35,7 +39,7 @@ jobs:
           python -m pip install --only-binary=:all: --no-deps requests==2.34.2 urllib3==2.8.0 idna==3.21 charset-normalizer==3.5.3 certifi==2026.11.20
       - run: python -m pip check
       - if: inputs.mode == 'fixtures'
-        run: python -B -m unittest test_emergency_history test_emergency_sources test_emergency_classifier test_emergency_monitor test_emergency_pilot test_emergency_fixes
+        run: python -B -m unittest test_emergency_history test_emergency_sources test_emergency_classifier test_emergency_monitor test_emergency_pilot test_emergency_fixes test_emergency_diagnostics test_emergency_retention test_emergency_audit
       - if: inputs.mode == 'public-get'
         env:
           EMERGENCY_MONITOR_ENABLED: ${{ vars.EMERGENCY_MONITOR_ENABLED }}

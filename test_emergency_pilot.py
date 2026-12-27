@@ -208,7 +208,7 @@ class Pilot(unittest.TestCase):
         for word in ("contents: write","schedule:","push","emergency-state","secrets."):
             self.assertNotIn(word,trial)
         self.assertIn("persist-credentials: false",trial)
-        self.assertEqual(hashlib.sha256(trial.encode()).hexdigest(), "2a8c93ee78625f8eb8c9f327566dae2c879fb4b7a5948cdd7a1e955565696954")
+        self.assertEqual(hashlib.sha256(trial.encode()).hexdigest(), "781b8961c4fb243c399681361c31d587cf7ca5ade0bb1ee9186e6c65f9857b6b")
         workflows = root/".github/workflows"
         self.assertFalse((workflows/"emergency-monitor.yml").exists())
         copy = workflows/"emergency-trial.yml"
