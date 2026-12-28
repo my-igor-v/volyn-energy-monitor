@@ -1,20 +1,79 @@
 {
   "schema_version": 1,
-  "checked_at": "2026-12-29T01:48:48.483636+02:00",
+  "checked_at": "2026-12-29T01:51:17.219731+02:00",
   "days": {
     "2026-12-29": {
-      "status": "error",
-      "checked_at": "2026-12-29T01:48:48.433784+02:00",
+      "status": "verified",
+      "checked_at": "2026-12-29T01:51:17.115375+02:00",
       "previously_available": true,
-      "last_success_at": "2026-12-29T01:47:24.469817+02:00",
-      "error": "HTTP 502: {\"error\":\"Invalid PNG image | HTTP: 200 | Type: image/png | Size: 2 bytes | Signature: 7b 7d | Path: /media/2026/12/6b32c28fc96bf_GPV.png\"}",
-      "failure_since": "2026-12-29T01:48:48.433784+02:00"
+      "last_success_at": "2026-12-29T01:51:17.115375+02:00",
+      "schedule": {
+        "date": "2026-12-29",
+        "updated": "2026-12-28T22:11:00",
+        "received": "2026-12-28T22:12:52.193036+02:00",
+        "queue": "3.1",
+        "slots": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          0,
+          0,
+          0
+        ],
+        "intervals": [
+          "12:00–15:30",
+          "19:00–22:30"
+        ],
+        "off_minutes": 420
+      }
     },
     "2026-12-30": {
       "status": "absent",
-      "checked_at": "2026-12-29T01:48:48.483110+02:00",
+      "checked_at": "2026-12-29T01:51:17.219280+02:00",
       "previously_available": false,
-      "last_success_at": "2026-12-29T01:48:48.483110+02:00"
+      "last_success_at": "2026-12-29T01:51:17.219280+02:00"
     }
   }
 }
