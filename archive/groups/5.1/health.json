@@ -1,20 +1,22 @@
 {
   "schema_version": 1,
-  "checked_at": "2026-12-29T00:07:28.639807+02:00",
+  "checked_at": "2026-12-29T00:08:45.476220+02:00",
   "days": {
     "2026-12-29": {
       "status": "error",
-      "checked_at": "2026-12-29T00:07:28.639541+02:00",
+      "checked_at": "2026-12-29T00:08:45.475744+02:00",
       "previously_available": true,
       "last_success_at": "2026-12-28T23:55:10.760809+02:00",
-      "error": "HTTP 502: {\"error\":\"Invalid PNG image | HTTP: 200 | Type: image/png | Size: 2 bytes | Signature: 7b 7d | Path: /media/2026/12/6b32c28fc96bf_GPV.png\"}",
+      "error": "Графік відхилено: Неправильна дата: 2026-12-28, очікується 2026-12-29",
       "failure_since": "2026-12-29T00:01:45.510502+02:00"
     },
     "2026-12-30": {
-      "status": "absent",
-      "checked_at": "2026-12-29T00:07:28.638502+02:00",
+      "status": "error",
+      "checked_at": "2026-12-29T00:08:45.475971+02:00",
       "previously_available": false,
-      "last_success_at": "2026-12-29T00:07:28.638502+02:00"
+      "last_success_at": "2026-12-29T00:07:28.638502+02:00",
+      "error": "Графік відхилено: Неправильна дата: 2026-12-29, очікується 2026-12-30",
+      "failure_since": "2026-12-29T00:08:45.475971+02:00"
     }
   }
 }
