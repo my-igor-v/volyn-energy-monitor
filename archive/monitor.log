@@ -1092,3 +1092,4 @@
 [2026-12-29 18:21:20] TODAY | 5.1 | ПОМИЛКА: HTTP 502: {"error":"Invalid PNG image | HTTP: 200 | Type: image/png | Size: 2 bytes | Signature: 7b 7d | Path: /media/2026/12/6b33dc7374a62_GPV.png"}
 [2026-12-29 18:39:02] TODAY | 3.1 | ПОМИЛКА: HTTP 502: {"error":"Invalid PNG image | HTTP: 200 | Type: image/png | Size: 2 bytes | Signature: 7b 7d | Path: /media/2026/12/6b33dc7374a62_GPV.png"}
 [2026-12-29 18:39:03] TODAY | 5.1 | ПОМИЛКА: HTTP 502: {"error":"Invalid PNG image | HTTP: 200 | Type: image/png | Size: 2 bytes | Signature: 7b 7d | Path: /media/2026/12/6b33dc7374a62_GPV.png"}
+[2026-12-29 18:42:47] TODAY | ЗМІНА ЗОБРАЖЕННЯ | Дата джерела: 2026-12-29T18:06:27+00:00 | Файл джерела: /media/2026/12/6b33e2f2effa3_GPV.png | SHA-256: 4f5e8978cf1bbb3af04dc5f92f26441872fe5671b55586277dc501199d43c96a | Збережено: archive/images/2026-12-29_18-42-47_today.png
