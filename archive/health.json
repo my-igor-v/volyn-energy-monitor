@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "checked_at": "2026-12-29T12:38:50.364632+02:00",
+  "checked_at": "2026-12-29T12:42:45.582439+02:00",
   "days": {
     "2026-12-29": {
       "status": "error",
-      "checked_at": "2026-12-29T12:38:49.717189+02:00",
+      "checked_at": "2026-12-29T12:42:45.422032+02:00",
       "previously_available": true,
       "last_success_at": "2026-12-29T12:32:44.717288+02:00",
       "error": "HTTP 502: {\"error\":\"Invalid PNG image | HTTP: 200 | Type: image/png | Size: 2 bytes | Signature: 7b 7d | Path: /media/2026/12/6b33829445d60_GPV.png\"}",
@@ -12,9 +12,9 @@
     },
     "2026-12-30": {
       "status": "absent",
-      "checked_at": "2026-12-29T12:38:50.364010+02:00",
+      "checked_at": "2026-12-29T12:42:45.581552+02:00",
       "previously_available": false,
-      "last_success_at": "2026-12-29T12:38:50.364010+02:00"
+      "last_success_at": "2026-12-29T12:42:45.581552+02:00"
     }
   }
 }
