@@ -1,11 +1,11 @@
 {
   "today": {
     "available": true,
-    "sha256": "90a8eab1a2813f47fa8dc68a6f415fb312b0e4338c1da36f6ca293b24208b451",
-    "source_date": "2026-12-29T11:11:14+00:00",
-    "source_path": "/media/2026/12/6b3379328c10d_GPV.png",
+    "sha256": "bc896f57f7017dc130600e804a66cc49fbe98c9c8739155396e694b4a5d8fcca",
+    "source_date": "2026-12-29T11:11:16+00:00",
+    "source_path": "/media/2026/12/6b33829445d60_GPV.png",
     "recognition": {
-      "sha256": "90a8eab1a2813f47fa8dc68a6f415fb312b0e4338c1da36f6ca293b24208b451",
+      "sha256": "bc896f57f7017dc130600e804a66cc49fbe98c9c8739155396e694b4a5d8fcca",
       "day": "today",
       "checked_date": "2026-12-29",
       "version": 2
