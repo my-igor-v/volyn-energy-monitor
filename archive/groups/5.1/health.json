@@ -1,12 +1,12 @@
 {
   "schema_version": 1,
-  "checked_at": "2026-12-29T23:51:14.789041+02:00",
+  "checked_at": "2026-12-29T23:56:55.759081+02:00",
   "days": {
     "2026-12-29": {
       "status": "verified",
-      "checked_at": "2026-12-29T23:51:14.662926+02:00",
+      "checked_at": "2026-12-29T23:56:46.758800+02:00",
       "previously_available": true,
-      "last_success_at": "2026-12-29T23:51:14.662926+02:00",
+      "last_success_at": "2026-12-29T23:56:46.758800+02:00",
       "schedule": {
         "date": "2026-12-29",
         "updated": "2026-12-29T19:05:00",
@@ -67,68 +67,12 @@
       }
     },
     "2026-12-30": {
-      "status": "verified",
-      "checked_at": "2026-12-29T23:51:14.787611+02:00",
+      "status": "error",
+      "checked_at": "2026-12-29T23:56:55.758824+02:00",
       "previously_available": true,
       "last_success_at": "2026-12-29T23:51:14.787611+02:00",
-      "schedule": {
-        "date": "2026-12-30",
-        "updated": "2026-12-29T22:20:00",
-        "received": "2026-12-29T22:21:06.805012+02:00",
-        "queue": "5.1",
-        "slots": [
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0
-        ],
-        "intervals": [],
-        "off_minutes": 0
-      }
+      "error": "HTTP 502: {\"error\":\"Invalid PNG image | HTTP: 200 | Type: image/png | Size: 2 bytes | Signature: 7b 7d | Path: /media/2026/12/6b3415f720b64_GPV.png\"}",
+      "failure_since": "2026-12-29T23:56:55.758824+02:00"
     }
   }
 }
