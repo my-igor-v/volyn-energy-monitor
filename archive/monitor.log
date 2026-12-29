@@ -1060,3 +1060,5 @@
 [2026-12-29 15:13:23] TODAY | 5.1 | ПОМИЛКА: HTTP 502: {"error":"Invalid PNG image | HTTP: 200 | Type: image/png | Size: 2 bytes | Signature: 7b 7d | Path: /media/2026/12/6b33b0779e2c2_GPV.png"}
 [2026-12-29 15:21:12] TODAY | 3.1 | ПОМИЛКА: HTTP 502: {"error":"Invalid PNG image | HTTP: 200 | Type: image/png | Size: 2 bytes | Signature: 7b 7d | Path: /media/2026/12/6b33b0779e2c2_GPV.png"}
 [2026-12-29 15:21:13] TODAY | 5.1 | ПОМИЛКА: HTTP 502: {"error":"Invalid PNG image | HTTP: 200 | Type: image/png | Size: 2 bytes | Signature: 7b 7d | Path: /media/2026/12/6b33b0779e2c2_GPV.png"}
+[2026-12-29 15:22:49] TODAY | 3.1 | ПОМИЛКА: HTTP 502: {"error":"Invalid PNG image | HTTP: 200 | Type: image/png | Size: 2 bytes | Signature: 7b 7d | Path: /media/2026/12/6b33b0779e2c2_GPV.png"}
+[2026-12-29 15:22:49] TODAY | 5.1 | ПОМИЛКА: HTTP 502: {"error":"Invalid PNG image | HTTP: 200 | Type: image/png | Size: 2 bytes | Signature: 7b 7d | Path: /media/2026/12/6b33b0779e2c2_GPV.png"}
