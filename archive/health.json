@@ -1,20 +1,78 @@
 {
   "schema_version": 1,
-  "checked_at": "2026-12-29T15:46:58.033689+02:00",
+  "checked_at": "2026-12-29T15:48:41.160697+02:00",
   "days": {
     "2026-12-29": {
-      "status": "error",
-      "checked_at": "2026-12-29T15:46:57.981092+02:00",
+      "status": "verified",
+      "checked_at": "2026-12-29T15:48:40.255771+02:00",
       "previously_available": true,
-      "last_success_at": "2026-12-29T15:44:40.926932+02:00",
-      "error": "HTTP 502: {\"error\":\"Invalid PNG image | HTTP: 200 | Type: image/png | Size: 2 bytes | Signature: 7b 7d | Path: /media/2026/12/6b33b0779e2c2_GPV.png\"}",
-      "failure_since": "2026-12-29T15:46:57.981092+02:00"
+      "last_success_at": "2026-12-29T15:48:40.255771+02:00",
+      "schedule": {
+        "date": "2026-12-29",
+        "updated": "2026-12-29T15:47:00",
+        "received": "2026-12-29T15:48:40.255771+02:00",
+        "queue": "3.1",
+        "slots": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          0,
+          0,
+          0
+        ],
+        "intervals": [
+          "19:00–22:30"
+        ],
+        "off_minutes": 210
+      }
     },
     "2026-12-30": {
       "status": "absent",
-      "checked_at": "2026-12-29T15:46:58.032983+02:00",
+      "checked_at": "2026-12-29T15:48:41.160320+02:00",
       "previously_available": false,
-      "last_success_at": "2026-12-29T15:46:58.032983+02:00"
+      "last_success_at": "2026-12-29T15:48:41.160320+02:00"
     }
   }
 }
