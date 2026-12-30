@@ -1140,3 +1140,5 @@
 [2026-12-30 22:15:22] TOMORROW | ЗМІНА ЗОБРАЖЕННЯ | Дата джерела: 2026-12-30T22:10:17+00:00 | Файл джерела: /media/2026/12/6b3565dd333d3_GPV.png | SHA-256: b6fbaaab1a873d9d1bf2615d3dfaa75dfe1a18f1e65c6186fc4986a4577fa450 | Збережено: archive/images/2026-12-30_22-15-22_tomorrow.png
 [2026-12-30 22:28:51] TOMORROW | 3.1 | ПОМИЛКА: HTTP 502: {"error":"Invalid PNG image | HTTP: 200 | Type: image/png | Size: 2 bytes | Signature: 7b 7d | Path: /media/2026/12/6b3565dd333d3_GPV.png"}
 [2026-12-30 22:28:51] TOMORROW | 5.1 | ПОМИЛКА: HTTP 502: {"error":"Invalid PNG image | HTTP: 200 | Type: image/png | Size: 2 bytes | Signature: 7b 7d | Path: /media/2026/12/6b3565dd333d3_GPV.png"}
+[2026-12-30 22:31:37] TOMORROW | 3.1 | ПОМИЛКА: HTTP 502: {"error":"Invalid PNG image | HTTP: 200 | Type: image/png | Size: 2 bytes | Signature: 7b 7d | Path: /media/2026/12/6b3565dd333d3_GPV.png"}
+[2026-12-30 22:31:37] TOMORROW | 5.1 | ПОМИЛКА: HTTP 502: {"error":"Invalid PNG image | HTTP: 200 | Type: image/png | Size: 2 bytes | Signature: 7b 7d | Path: /media/2026/12/6b3565dd333d3_GPV.png"}
