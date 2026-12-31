@@ -12,9 +12,6 @@
     }
   },
   "tomorrow": {
-    "available": true,
-    "sha256": "e0f6e3a6f749413f9bc191f10d10e07b56d4cae9a38d80b8790cd79b39a90a3f",
-    "source_date": "2026-12-31T22:10:31+00:00",
-    "source_path": "/media/2026/12/6b36b67bc7079_GPV.png"
+    "available": false
   }
 }
