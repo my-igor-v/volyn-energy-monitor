@@ -1,12 +1,12 @@
 {
   "schema_version": 1,
-  "checked_at": "2027-01-01T22:41:10.329871+02:00",
+  "checked_at": "2027-01-01T22:42:47.852876+02:00",
   "days": {
     "2027-01-01": {
       "status": "verified",
-      "checked_at": "2027-01-01T22:41:09.639988+02:00",
+      "checked_at": "2027-01-01T22:42:39.588902+02:00",
       "previously_available": true,
-      "last_success_at": "2027-01-01T22:41:09.639988+02:00",
+      "last_success_at": "2027-01-01T22:42:39.588902+02:00",
       "schedule": {
         "date": "2027-01-01",
         "updated": "2026-12-31T22:09:00",
@@ -68,10 +68,10 @@
     },
     "2027-01-02": {
       "status": "error",
-      "checked_at": "2027-01-01T22:41:10.329461+02:00",
+      "checked_at": "2027-01-01T22:42:47.852520+02:00",
       "previously_available": false,
       "last_success_at": "2027-01-01T21:56:42.765807+02:00",
-      "error": "Не вдалося визначити дату графіка",
+      "error": "HTTP 502: {\"error\":\"Invalid PNG image | HTTP: 200 | Type: image/png | Size: 2 bytes | Signature: 7b 7d | Path: /media/2027/01/6b38054c7a323_GPV.png\"}",
       "failure_since": "2027-01-01T21:58:42.955592+02:00",
       "last_alert_at": "2027-01-01T22:09:16.762254+02:00"
     }
