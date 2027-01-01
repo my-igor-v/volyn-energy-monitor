@@ -188,26 +188,31 @@ def recognize_header(path):
         "%d.%m.%Y %H:%M"
     )
 
-    if index == 0:
-        raise ValueError(
-            "Не знайдено рядок дати графіка"
-        )
+    # The totals table shares the date row. Keep the full header for legacy
+    # layouts, but retry only the printed date when OCR joins adjacent digits.
+    row = lines[index - 1].strip() if index else ""
+    date_pattern = r"\d{2}\.\d{2}\.\d{4}"
+    candidates = re.findall(date_pattern, row)
+    if len(candidates) > 1:
+        raise ValueError("Неоднозначна дата графіка")
 
-    schedule_match = re.match(
-        r"^(\d{2}\.\d{2}\.\d{4})(?!\d)",
-        lines[index - 1].strip()
-    )
+    match = re.match(rf"({date_pattern})(?!\d)", row)
+    if match:
+        value = match.group(1)
+    else:
+        # Reference PNG 1750 x 2250. Header is already enlarged 2x.
+        sx, sy = header.width / 1750, header.height / 360
+        region = header.crop((round(155*sx), round(155*sy),
+                              round(405*sx), round(207*sy)))
+        value = pytesseract.image_to_string(
+            region, lang="eng",
+            config="--psm 7 -c tessedit_char_whitelist=0123456789.",
+            timeout=20
+        ).strip()
+        if not re.fullmatch(date_pattern, value) or (candidates and candidates != [value]):
+            raise ValueError("Не вдалося однозначно визначити дату графіка")
 
-    if not schedule_match:
-        raise ValueError(
-            "Не вдалося визначити дату графіка"
-        )
-
-    schedule_date = datetime.strptime(
-        schedule_match.group(1),
-        "%d.%m.%Y"
-    ).date()
-
+    schedule_date = datetime.strptime(value, "%d.%m.%Y").date()
     return schedule_date, updated
 
 
