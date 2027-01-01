@@ -1,12 +1,12 @@
 {
   "schema_version": 1,
-  "checked_at": "2027-01-01T23:36:47.551407+02:00",
+  "checked_at": "2027-01-01T23:38:48.402895+02:00",
   "days": {
     "2027-01-01": {
       "status": "verified",
-      "checked_at": "2027-01-01T23:36:39.247355+02:00",
+      "checked_at": "2027-01-01T23:38:40.112869+02:00",
       "previously_available": true,
-      "last_success_at": "2027-01-01T23:36:39.247355+02:00",
+      "last_success_at": "2027-01-01T23:38:40.112869+02:00",
       "schedule": {
         "date": "2027-01-01",
         "updated": "2026-12-31T22:09:00",
@@ -68,7 +68,7 @@
     },
     "2027-01-02": {
       "status": "error",
-      "checked_at": "2027-01-01T23:36:47.550910+02:00",
+      "checked_at": "2027-01-01T23:38:48.402648+02:00",
       "previously_available": true,
       "last_success_at": "2027-01-01T23:31:23.781068+02:00",
       "error": "HTTP 502: {\"error\":\"Invalid PNG image | HTTP: 200 | Type: image/png | Size: 2 bytes | Signature: 7b 7d | Path: /media/2027/01/6b38054c7a323_GPV.png\"}",
