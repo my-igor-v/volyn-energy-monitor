@@ -16,6 +16,13 @@
     "available": true,
     "sha256": "19a1305aa945e240a9fb94c4e496df7aa928b7e27c78a39d2b95c77a0d2c01b7",
     "source_date": "2027-01-01T21:09:04+00:00",
-    "source_path": "/media/2027/01/6b38054c7a323_GPV.png"
+    "source_path": "/media/2027/01/6b38054c7a323_GPV.png",
+    "recognition": {
+      "sha256": "19a1305aa945e240a9fb94c4e496df7aa928b7e27c78a39d2b95c77a0d2c01b7",
+      "day": "tomorrow",
+      "checked_date": "2027-01-01",
+      "version": 2,
+      "queue": "5.1"
+    }
   }
 }
